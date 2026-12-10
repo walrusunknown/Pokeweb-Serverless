@@ -181,7 +181,6 @@
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.42.1",
     "@smogon/calc": "0.10.0",
-    "@vitejs/plugin-basic-ssl": "^1.2.0",
     "fflate": "^0.8.3",
     "gifuct-js": "^2.1.2",
     "jspdf": "^4.2.1",
@@ -190,16 +189,17 @@
     "pngjs": "^7.0.0",
     "three": "^0.184.0",
     "treeforge": "^1.0.3",
-    "vite": "^5.4.19"
+    "vite": "^8.4.2"
   },
   "devDependencies": {
     "@types/node": "^25.6.2",
     "@types/pngjs": "^6.0.5",
     "@types/three": "^0.184.1",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "eslint": "^9.39.5",
     "globals": "^17.14.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.72.2",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   }
 }

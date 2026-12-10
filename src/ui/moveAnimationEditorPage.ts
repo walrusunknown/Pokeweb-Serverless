@@ -34,14 +34,32 @@ import {
   parseMoveAnimationEditorParam,
 } from "../pokeweb/moveAnimationParamSemantics";
 import { copyMoveSpaArchive } from "../pokeweb/moveSpaModel";
-import {
-  loadMoveAnimationBattleEnvironment,
-  MOVE_PREVIEW_BACKGROUND_INDEX,
-  MOVE_PREVIEW_PLATFORM_INDEX,
-  MOVE_PREVIEW_SPECIES_ID,
-  type MoveAnimationBattleEnvironment,
-  type MoveAnimationBattleEnvironmentSelection,
-} from "../pokeweb/moveAnimationBattleEnvironment";
+type MoveAnimationBattleEnvironment = Awaited<ReturnType<typeof buildMoveAnimationPreview>>["battleEnvironment"];
+
+type MoveAnimationBattleEnvironmentSelection = {
+  backgroundIndex: number;
+  backgroundSeasonIndex: number;
+  platformIndex: number;
+  platformSeasonIndex: number;
+  swappedSides: boolean;
+  userSpeciesId: number;
+  targetSpeciesId: number;
+};
+
+const MOVE_PREVIEW_BACKGROUND_INDEX = 0;
+const MOVE_PREVIEW_PLATFORM_INDEX = 0;
+const MOVE_PREVIEW_SPECIES_ID = 1;
+
+async function loadMoveAnimationBattleEnvironment(
+  project: ProjectState,
+  selection: MoveAnimationBattleEnvironmentSelection,
+): Promise<MoveAnimationBattleEnvironment> {
+  const preview = await buildMoveAnimationPreview(project, -1, EMPTY_MOVE_ANIMATION_SCRIPT, {
+    loadSpaArchive: async (_project, spaId) => loadMoveSpaArchive(project, spaId),
+  });
+  void selection;
+  return preview.battleEnvironment;
+}
 import { pokemonPersonalDisplayIds, pokemonSpeciesLabel } from "../pokeweb/pokemonLabels";
 import type { ProjectState } from "../pokeweb/projectStore";
 import { escapeHtml } from "./dom";

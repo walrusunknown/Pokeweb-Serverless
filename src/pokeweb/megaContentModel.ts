@@ -162,8 +162,11 @@ export function abilityTemplateNamed(name: string): (typeof ABILITY_IMPORT_LIBRA
  * National ability IDs as this ROM knows them: retail IDs as they are, newer ones by name or created from the ability
  * library, all new ones in one runtime build. Unknown IDs map to undefined (the form keeps its base ability there).
  */
-export async function resolveAbilities(project: ProjectState, forms: ReadonlyArray<Pick<MegaContentForm, "abilities" | "abilityNames" | "abilityDescriptions">>,
-  report: Pick<MegaContentReport, "abilitiesAdded">): Promise> {
+export async function resolveAbilities(
+  project: ProjectState,
+  forms: ReadonlyArray<Pick<MegaContentForm, "abilities" | "abilityNames" | "abilityDescriptions">>,
+  report: Pick<MegaContentReport, "abilitiesAdded">,
+): Promise<Map<number, number | undefined>> {
   const resolved = new Map<number, number | undefined>();
   const names = project.texts.banks.abilities ?? [];
   const toCreate: Array<{ national: number; name: string; rules: (typeof ABILITY_IMPORT_LIBRARY)[number]["rule"]; description?: string }> = [];
@@ -238,7 +241,7 @@ export const MEGA_RING_ITEM = 124;
 const MEGA_RING = {
   name: "Mega Ring",
   plural: "Mega Rings",
-  description: "This ring contains an untold power that\\nsomehow enables Pokémon carrying Mega\\nStones to Mega Evolve in battle.",
+  description: "This ring contains an untold power that\nsomehow enables Pokémon carrying Mega\nStones to Mega Evolve in battle.",
 };
 
 /**
@@ -303,7 +306,7 @@ export async function stageCustomMegaStone(project: ProjectState, stone: { name:
   };
   while (id <= CUSTOM_MEGA_STONE_IDS.last && !free(id)) id++;
   if (id > CUSTOM_MEGA_STONE_IDS.last || !names[id] || !project.narcs.items!.rawFiles[id]) throw new Error(`No free item slot between ${CUSTOM_MEGA_STONE_IDS.first} and ${CUSTOM_MEGA_STONE_IDS.last}.`);
-  const description = stone.description?.trim() || `One of the mysterious Mega Stones.\\nHave ${stone.pokemon} hold it, and it\\ncan Mega Evolve in battle.`;
+  const description = stone.description?.trim() || `One of the mysterious Mega Stones.\nHave ${stone.pokemon} hold it, and it\ncan Mega Evolve in battle.`;
   installStones(project, project.originalRomBytes, await loadContentFiles(), [{ id, key: `CUSTOM_${id}`, name, forms: [], description }]);
   recordGenericChange(project, "items", `Mega Stone: ${name} (item ${id}).`, "Mega Evolution", { key: `items:mega-stone:${id}` });
   return id;
@@ -315,7 +318,7 @@ export async function stageCustomMegaStone(project: ProjectState, stone: { name:
  */
 export const UNIVERSAL_STONES = UNIVERSAL_STONE_CLASSES.map((kind) => {
   const name = kind ? `Megite ${kind}` : "Megite";
-  return { name, description: `A Mega Stone for any Pokémon with\\na Mega${kind ? ` ${kind}` : ""} form: hold it, and it can\\nMega Evolve in battle.` };
+  return { name, description: `A Mega Stone for any Pokémon with\na Mega${kind ? ` ${kind}` : ""} form: hold it, and it can\nMega Evolve in battle.` };
 });
 
 /**
@@ -403,7 +406,7 @@ export async function stageMegaExtras(project: ProjectState, options: MegaConten
       const [id] = freeItemIds(project, 1, false, taken);
       const icon = gmax.iconOf ? MEGA_CONTENT.stones.find((stone) => stone.name === gmax.iconOf)?.icon : undefined;
       stones.push({ id, key: `${gmax.key}_STONE`, name: gmax.stone, forms: [gmax.key], icon,
-        description: `One of the mysterious Mega Stones.\\nHave ${baseName} hold it, and it\\ncan Mega Evolve in battle.` });
+        description: `One of the mysterious Mega Stones.\nHave ${baseName} hold it, and it\ncan Mega Evolve in battle.` });
       routes.push({ species: gmax.species, trigger: id, sourceForm: 0, targetForm: added.formIndex });
       const credits = { front: entry.credits ?? "—", back: entry.credits ?? "—" };
       formsInstalled.push({ key: gmax.key, name, species: gmax.species, form: added.formIndex, credits });
