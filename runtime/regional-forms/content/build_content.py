@@ -9,7 +9,8 @@ Sources (the user's own projects):
   is record `Form Data Offset + n - 1` of its base record; the records are numbered by `data/pml/meson.build`.
 - White2Upgrade `data/text/system`: move names (403), ability names (374) and descriptions (375), for the moves and
   abilities newer than Gen 5.
-- Local PWAN library manifest: regional form names and their White2Upgrade species and form numbers.
+- Pokeweb's PWAN library (src/assets/pwan/library/manifest.json): which forms there are (its "regional form" entries
+  of species 1-649, by White2Upgrade's species and form numbers), their names, animated sprites and icons.
 
 Evolutions: a target newer than Gen 5 (Perrserker, Sirfetch'd, Obstagoon ...) is left out, so that form does not
 evolve. White2Upgrade's stand-ins for the Ice Stone (Alolan Vulpix and Sandshrew, Galarian Darumaka) are replaced by
@@ -29,7 +30,7 @@ import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-LIBRARY = REPO / "runtime/anim-streams/build/pwan-library/manifest.json"
+LIBRARY = REPO / "src/assets/pwan/library/manifest.json"
 OUT = REPO / "src/assets/data/regionalForms.json"
 LAST_SPECIES = 649
 LAST_MOVE = 559
@@ -152,6 +153,8 @@ def main():
             "family": family(entry["speciesId"]),
             "w2uForm": entry["formIndex"],
             "suffix": suffix,
+            "library": entry["id"],
+            "credits": {s["side"]: s["credits"] for s in entry.get("spriteSources", [])},
             "personal": {
                 "stats": [p["Base HP"], p["Base Attack"], p["Base Defense"], p["Base Speed"], p["Base Special Attack"],
                           p["Base Special Defense"]],
@@ -171,7 +174,7 @@ def main():
             "learnset": learnset,
             "evolutions": evolutions(entry, record),
         })
-    out = {"format": "pokeweb-regional-forms-v1", "source": "White2Upgrade data/pml",
+    out = {"format": "pokeweb-regional-forms-v1", "source": "White2Upgrade data/pml; PWAN library sprites and icons",
            "forms": forms}
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     print(f"{len(forms)} forms -> {OUT.relative_to(REPO)}")

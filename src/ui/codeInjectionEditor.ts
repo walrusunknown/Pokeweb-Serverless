@@ -98,7 +98,7 @@ import { detectMoveExpansionPatch } from "../pokeweb/moveExpansionPatch";
 import moveAnimationCredits from "../assets/data/white2upgradeGen6MoveAnimationsCredits.json";
 import { getMegaBattleMessageGroups, megaBattleMessageBank, MEGA_BATTLE_MESSAGE_TYPES, saveMegaBattleMessageText, stageMegaBattleMessages, stageMegaRuntimeOnly } from "../pokeweb/megaBattleMessages";
 import { MEGA_CREDITS, canUseMegaEvolutionInstaller, getMegaEvolutionStatus, setMegaEvolutionConfig, stageMegaEvolution, uninstallMegaEvolution, type MegaRoute } from "../pokeweb/megaEvolutionModel";
-import { GMAX_MEGAS, MEGA_RING_ITEM, UNIVERSAL_STONES, getMegaContentStatus, installMegaContent, stageMegaAnimation, stageMegaExtras, stageMegaRing } from "../pokeweb/megaContentModel";
+import { GMAX_MEGAS, MEGA_RING_ITEM, UNIVERSAL_STONES, getMegaContentStatus, installMegaContent, megaSpriteCredits, stageMegaAnimation, stageMegaExtras, stageMegaRing } from "../pokeweb/megaContentModel";
 import { REGIONAL_FORMS, getRegionalFormsStatus, installRegionalForms, regionalFamilies } from "../pokeweb/regionalFormsModel";
 import { canUseSpeciesExpansionInstaller, getSpeciesExpansionStatus, installSpeciesExpansion, speciesExpansionFamilies } from "../pokeweb/speciesExpansionModel";
 import { abilityExpansionRows, canUseAbilityExpansionInstaller, getAbilityExpansionStatus, stageAbilityExpansion } from "../pokeweb/abilityExpansionModel";
@@ -1242,8 +1242,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
             <div><span>Turn order</span><strong>Generation 7</strong></div>
             <div><span>Mega Pokémon dependencies</span><strong>Item Expansion, PWAN GIF Support, Fairy Type Support, Move Expansion</strong></div>
             <div><span>Mega Pokémon</span><strong>${megaContentStatus.installed ? `${megaContentStatus.forms} installed` : megaContentStatus.ready ? "Ready" : "—"}</strong></div>
-            ${megaContentStatus.installed ? `<div><span>Sprites</span><strong>Placeholders for new forms. Import GIFs in Sprites.</strong></div>
-            <div><span>Universal stones</span><strong>${UNIVERSAL_STONES.map((stone) => escapeHtml(stone.name)).join(", ")}</strong></div>` : ""}
+            <div><span>Universal stones</span><strong>${UNIVERSAL_STONES.map((stone) => escapeHtml(stone.name)).join(", ")}</strong></div>
             <div><span>Credits</span><strong>${MEGA_CREDITS.map((credit) => `${escapeHtml(credit.name)} (${escapeHtml(credit.role)})`).join("; ")}</strong></div>
           </div>
           ${megaStatus.installed && megaConfig ? `<details class="code-injection-mega-routes"${megaRoutesOpen ? " open" : ""}>
@@ -1270,7 +1269,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
             </table>
           </details>` : ""}
           <div class="code-injection-actions">
-            <label class="code-injection-mega-gmax" title="Mega forms with the base form's stats, types and abilities. ${GMAX_MEGAS.length} Pokémon, each with its own stone (Venusaurite G, Butterfreeite ...)">
+            <label class="code-injection-mega-gmax" title="G-Max artwork as Megas, with the base form's stats, types and abilities: ${GMAX_MEGAS.length} Pokémon, each with its own stone (Venusaurite G, Butterfreeite ...)">
               <input type="checkbox" id="mega-gmax" ${gmaxComplete ? "checked disabled" : ""} ${megaContentStatus.supported ? "" : "disabled"}> Include G-Max Megas${megaContentStatus.gmaxForms ? ` (${megaContentStatus.gmaxForms} installed)` : ""}
             </label>
             <button class="btn -primary" id="install-mega-btn" type="button" ${megaInstallEnabled ? "" : "disabled"}${megaInstallEnabled || !megaContentStatus.message ? "" : ` title="${escapeHtml(megaContentStatus.message)}"`}>
@@ -1288,7 +1287,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
           <div class="code-injection-panel__header">
             <div>
               <h2>Regional Forms</h2>
-              <p>Adds regional forms of Gen 1-5 Pokémon as alternate forms with stats, types, abilities, level-up moves, TM and tutor moves, and evolutions.</p>
+              <p>Adds regional forms of Gen 1-5 Pokémon as alt forms including: stats, types, abilities, level-up moves, TM and tutor moves, evolutions, animated sprites and icons.</p>
             </div>
             ${renderInlineStatus(!regionalStatus.supported ? "Unsupported" : regionalStatus.installedForms ? regionalStatus.installedForms >= REGIONAL_FORMS.length ? "Installed" : "Partly Installed" : "Ready", { className: "code-injection-status" })}
           </div>
@@ -1297,7 +1296,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
             <div><span>Forms</span><strong>${REGIONAL_FORMS.length} in ${families.length} families</strong></div>
             <div><span>Installed</span><strong>${regionalStatus.installedForms || "—"}</strong></div>
             <div><span>Dependencies</span><strong>Fairy Type Support, Move Expansion, PWAN GIF Support, Added-Form Evolution Support (installed with it)</strong></div>
-            <div><span>Sprites</span><strong>Placeholders. Import GIFs in Sprites.</strong></div>
+            <div><span>Sprites</span><strong>PWAN library</strong></div>
           </div>
           <details class="code-injection-regional-families" open>
             <summary>Families (${families.filter((family) => family.installed.length < family.forms.length).length} to install)</summary>
@@ -1319,7 +1318,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
           <div class="code-injection-panel__header">
             <div>
               <h2>Species Expansion</h2>
-              <p>Adds the Pokémon after Genesect (national 650 onward) as new species with stats, types, abilities, level-up moves, TM and tutor moves, evolutions, and Pokédex entries. Experimental and available only when Pokeweb runs locally.</p>
+              <p>Adds the Pokémon after Genesect (national 650 onward) as new species including: stats, types, abilities, level-up moves, TM and tutor moves, evolutions, animated sprites, icons and Pokédex entries. Experimental: available only when Pokeweb runs locally.</p>
             </div>
             ${renderInlineStatus(!speciesStatus.supported ? "Unsupported" : !speciesStatus.installed ? "Ready" : speciesStatus.ready ? "Partly Installed" : "Installed", { className: "code-injection-status" })}
           </div>
@@ -1328,7 +1327,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
             <div><span>Installed</span><strong>${speciesStatus.installed ? `${speciesStatus.count} of ${speciesTotal} species` : "—"}</strong></div>
             <div><span>Numbering</span><strong>ROM species = national + 37 (Chespin is 687), installed or not; summaries and the PC show national numbers</strong></div>
             <div><span>Dependencies</span><strong>Fairy Type Support, Move Expansion, PWAN GIF Support (installed with it)</strong></div>
-            <div><span>Sprites</span><strong>Placeholders. Import GIFs in Sprites.</strong></div>
+            <div><span>Sprites</span><strong>PWAN library</strong></div>
             <div><span>Cries</span><strong>Reused from similar Pokémon</strong></div>
           </div>
           ${speciesFamilies.length ? `<details class="code-injection-species-picker"${speciesStatus.ready ? " open" : ""}>
@@ -2416,6 +2415,7 @@ export function renderCodeInjectionEditor(project: ProjectState, root: HTMLEleme
         report.movesLeftOut.length ? `Moves left out: ${report.movesLeftOut.join(", ")}.` : "",
         report.evolutionsLeftOut.length ? `Evolutions left out: ${report.evolutionsLeftOut.join("; ")}.` : "",
         report.evolutionsWaiting?.length ? `Evolutions waiting for species you left out: ${report.evolutionsWaiting.join("; ")}.` : "",
+        report.spriteStandIns.length ? `${report.spriteStandIns.join("; ")}.` : "",
       ].filter(Boolean);
       const refreshed = root.querySelector<HTMLDivElement>("#species-expansion-note");
       if (refreshed) refreshed.textContent = notes.join(" ");

@@ -39,10 +39,10 @@ import {
   PWAN_MIN_OUTLINE_THRESHOLD,
   resolvePwanSpeciesTarget,
 } from "../pokeweb/pwanAnimationModel";
+import { renderPwanAnimationEditor } from "./pwanAnimationEditor";
 import { PWAN_FRONT_NCEC_Y } from "../pokeweb/pwanCarrierPatch";
 import { compileGifToPwan, pwanTimeline, PWAN_FRAME_BYTES, PWAN_HEIGHT, PWAN_MAX_TIMELINE, PWAN_PALETTE_COLORS, PWAN_WIDTH } from "../pokeweb/pwanCompiler";
 import type { NarcStore, ProjectState, PwanAnimationOverride } from "../pokeweb/projectStore";
-import { renderPwanAnimationEditor } from "../ui/pwanAnimationEditor";
 
 describe("pwanAnimationModel", () => {
   afterEach(() => vi.unstubAllGlobals());
