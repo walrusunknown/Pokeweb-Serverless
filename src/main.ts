@@ -73,8 +73,11 @@ import { ensureActionChangelog, renderActionChangelogText, resetActionChangelog 
 import { exportModifiedRom } from "./pokeweb/exportRom";
 import { createExportDebugReport } from "./pokeweb/exportDebugReport";
 import { showExportFailureDialog } from "./ui/exportFailureDialog";
+import { showLauncherTitleDialog } from "./ui/launcherTitleDialog";
+import { readEnglishLauncherTitle } from "./nds/bannerTitle";
 import { projectEditSession } from "./pokeweb/editSession";
 import { parseHeaders } from "./pokeweb/headerModel";
+import { readOptionalNativeData } from "./pokeweb/nativeRomData";
 import { installIntegrationConsoleApi } from "./pokeweb/integrationConsole";
 import { canUseLocalRomBridge, openDevRomFile, openLocalRomFile, readStoredLocalRomPath, rememberLocalRomPath } from "./pokeweb/localRomBridge";
 import { prepareBw2ScriptOverlayContext } from "./pokeweb/bw2ScriptOverlayContext";
@@ -377,7 +380,7 @@ const EDITOR_REQUIREMENTS: Record<
   joinAvenueShops: [],
   blackCityMarket: [],
   specialVendors: [],
-  grottos: ["grottos", "grotto_odds"],
+  grottos: ["grottos"],
   phenomena: ["items", "headers", "message_texts"],
   pokedex: ["personal", "message_texts"],
   dexAreas: ["encounters", "headers", "personal"],
@@ -1559,6 +1562,7 @@ function renderProjectMenu(): string {
         ${navItem("mastersheet", "Mastersheet")}
         <hr>
         ${renderRefreshRomButton()}
+        <button class="header-item ${hasExportBase ? "" : "disabled"}" type="button" data-launcher-title ${hasExportBase ? "" : "disabled"}>Launcher title</button>
         <a class="header-item ${hasExportBase ? "" : "disabled"}" href="#" data-export-rom="true"
           title="Export the edited ROM, automatically preserving DS and DSi mode support when the source includes DSi data.">Export ROM</a>
         <a class="header-item ${hasExportBase ? "" : "disabled"}" href="#" data-export-frost-rom="true"
@@ -1809,6 +1813,31 @@ function attachNav(): void {
     event.preventDefault();
     if (!project || !hasExportBase) return;
     await downloadRom(true);
+  });
+
+  appRoot.querySelector<HTMLButtonElement>("[data-launcher-title]")?.addEventListener("click", async (event) => {
+    const current = project;
+    if (!current || !hasExportBase || romExportInProgress) return;
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      const source = current.originalRomBytes ?? await loadActiveRomBytes();
+      if (project !== current || !button.isConnected) return;
+      const title = source && readEnglishLauncherTitle(source);
+      if (title === undefined) throw new Error("This ROM has no supported launcher banner to rename.");
+      showLauncherTitleDialog(title, current.session.launcherTitle, (override) => {
+        if (project !== current || current.session.launcherTitle === override) return;
+        if (override === undefined) delete current.session.launcherTitle;
+        else current.session.launcherTitle = override;
+        dirty = true;
+        scheduleSave(current);
+        renderDirtyIndicator();
+      });
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      button.disabled = !hasExportBase;
+    }
   });
 
   appRoot.querySelector<HTMLButtonElement>("[data-refresh-rom]")?.addEventListener("click", async (event) => {
@@ -2427,7 +2456,11 @@ function hydrateProject(nextProject: ProjectState | undefined): void {
   nextProject.patches ??= { dirtyOverlayIds: [], applied: {} };
   nextProject.patches.dirtyOverlayIds ??= [];
   nextProject.patches.applied ??= {};
-  if (nextProject.narcs.headers && !nextProject.headers) nextProject.headers = parseHeaders(nextProject);
+  if (nextProject.narcs.headers && !nextProject.headers) {
+    nextProject.headers = isGen4Project(nextProject)
+      ? readOptionalNativeData(() => parseHeaders(nextProject)) ?? { count: 0, rows: {} }
+      : parseHeaders(nextProject);
+  }
   nextProject.docs ??= {
     romTitle: nextProject.session.romName,
     mastersheetMarkdown: `# ${nextProject.session.romName}\n\n`,
@@ -2499,7 +2532,7 @@ function canVisit(nextRoute: Exclude<AppRoute, "upload" | "debugNarcs" | "grotto
   if (nextRoute === "maps3d") return Boolean(project.headers && hasExportBase);
   if (nextRoute === "matrixEditor") return canUseMatrixEditor(project, hasExportBase);
   if (nextRoute === "buildings") return isGen5Project(project) && hasExportBase;
-  if (nextRoute === "cutscenes" || nextRoute === "field-scenes") return project.session.baseVersion === "W2" && project.romInfo.idCode === "IRDO" && hasExportBase;
+  if (nextRoute === "cutscenes" || nextRoute === "field-scenes") return canUseAiFeatures() && project.session.baseVersion === "W2" && project.romInfo.idCode === "IRDO" && hasExportBase;
   if (nextRoute === "weather") return project.session.baseRom === "BW2" && EDITOR_REQUIREMENTS.weather.every((name) => project?.narcs[name]);
   if (nextRoute === "flyDestinations") return project.session.baseRom === "BW2" && hasExportBase && Boolean(project.narcs.headers);
   if (nextRoute === "townMap") return project.session.baseRom === "BW2" && hasExportBase && Boolean(project.narcs.headers);
