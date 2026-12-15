@@ -46,6 +46,8 @@ export type ProjectSession = {
   };
   overlays: Partial<Record<number, Uint8Array>>;
   narcs: Partial<Record<NarcName, NarcStore>>;
+  /** Start of the contiguous range appended by the encounter editor in this project. */
+  firstAddedEncounterId?: number;
   texts: TextState;
   /** Session-only derived data. Dirty decoded dictionaries are materialized before save. */
   formats: NarcFormatMap;
@@ -78,7 +80,20 @@ export type ProjectSession = {
   patches?: PatchState;
   flyDestinations?: import("./flyDestinationModel").FlyDestinationState;
   actionChangelog?: ActionChangelogState;
+  romHistory?: import("./romHistory").RomHistory;
 };
+
+// Older saves only recorded additions in the changelog. Recover an uninterrupted
+// run at the end of the archive unless the file system editor changed its layout.
+function legacyEncounterStart(document: ProjectDocument): number | undefined {
+  const store = document.narcs.encounters;
+  if (!store?.structureDirty || !document.actionChangelog) return undefined;
+  const keys = new Set(document.actionChangelog.entries.map((entry) => entry.key));
+  if (keys.has(`rom-file-replace:${store.fileId}`) || [...keys].some((key) => key.startsWith(`narc-file-insert:${store.fileId}:`))) return undefined;
+  let first = store.fileCount;
+  while (first > 0 && store.dirty.has(first - 1) && keys.has(`encounter:${first - 1}:create`)) first--;
+  return first < store.fileCount ? first : undefined;
+}
 
 /** Take ownership of a deserialized document. No binary copies or parallel
  * mutable document are retained; all runtime caches start fresh. */
@@ -100,6 +115,7 @@ export function openProjectSession(document: ProjectDocument): ProjectSession {
   const project: ProjectSession = {
     session: document.settings, romInfo: document.romInfo,
     arm9: document.arm9, arm9Compressed: document.arm9Compressed, arm9Dirty: document.arm9Dirty,
+    firstAddedEncounterId: document.firstAddedEncounterId ?? legacyEncounterStart(document),
     rigAtlas: document.rigAtlas, overlays: document.overlays, narcs,
     texts: { banks: document.texts.banks }, formats: getNarcFormats(document.settings.baseRom), trpokInfo: [],
     tms: document.tms ? { ...document.tms, readable: {} } : undefined,
@@ -113,7 +129,7 @@ export function openProjectSession(document: ProjectDocument): ProjectSession {
     codeInjection: document.codeInjection, overworldWeather: document.overworldWeather,
     pwanAnimations: document.pwanAnimations, w2animAnimations,
     trainerPwanAnimations: document.trainerPwanAnimations, starters: document.starters,
-    patches: document.patches, flyDestinations: document.flyDestinations, actionChangelog: document.actionChangelog,
+    patches: document.patches, flyDestinations: document.flyDestinations, actionChangelog: document.actionChangelog, romHistory: document.romHistory,
     // Recovery sources are the only runtime data allowed at the storage boundary.
     bw2ScriptRuntimeContext: document.recovery?.bw2ScriptRuntimeContext,
     koMoveLearnsetSource: document.recovery?.koMoveLearnsetSource,

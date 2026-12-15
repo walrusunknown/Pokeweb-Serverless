@@ -6,11 +6,12 @@ import {
   ENCOUNTER_WATER_PERCENTAGES,
 } from "./constants";
 import { writeU16 } from "../nds/binary";
+import { addFilePath } from "../nds/fnt";
 import { NARC } from "../nds/narc";
 import { NintendoDSRom } from "../nds/rom";
 import { recordFieldChange, recordGenericChange } from "./actionChangelog";
 import { isGen4Project } from "./constants";
-import { getHeaderEncounterId, parseHeaders } from "./headerModel";
+import { getHeaderEncounterId, getHeaderNoEncounterId, parseHeaders } from "./headerModel";
 import { loadActiveRomBytes } from "./persistence";
 import {
   findPokemonBaseSpeciesId,
@@ -153,6 +154,81 @@ const BW2_HABITAT_ENCOUNTER_POOLS: readonly number[][] = [
 
 export function getEncounterCount(project: ProjectState): number {
   return project.narcs.encounters?.fileCount ?? 0;
+}
+
+export function addEncounter(project: ProjectState): number {
+  const store = project.narcs.encounters;
+  if (!store || store.parseError || store.container === "file") throw new Error("The encounter archive is unavailable.");
+  const id = store.rawFiles.length;
+  if (id !== store.fileCount) throw new Error("The encounter archive is incomplete.");
+  if (id >= getHeaderNoEncounterId(project)) throw new Error("No more encounter IDs are available for map headers.");
+
+  // Start with every method off. Gen 5 can edit all four seasons independently.
+  const size = isGen4Project(project) ? (project.session.baseRom === "HGSS" ? 196 : 0x1a8) : 232 * ENCOUNTER_SEASONS.length;
+  const bytes = new Uint8Array(size);
+  const names = store.filenames;
+  if (names && (names.files.length || names.folders.length)) {
+    let directory = `encounter_${id}`;
+    while (names.folders.some(([name]) => name === directory)) directory += "_";
+    store.filenames = addFilePath(names, `${directory}/encounter_${id}.bin`, id);
+  }
+  project.firstAddedEncounterId ??= id;
+  store.rawFiles.push(bytes);
+  store.fileCount = store.rawFiles.length;
+  store.structureDirty = true;
+  markDirty(project, "encounters", id);
+  recordGenericChange(project, "encounters", `Added encounter table ${id}.`, `Encounter ${id}`, { key: `encounter:${id}:create` });
+  return id;
+}
+
+export function encounterDeletionBlocker(project: ProjectState, id: number): string | undefined {
+  const store = project.narcs.encounters;
+  const first = project.firstAddedEncounterId;
+  if (!store || first === undefined || !Number.isInteger(first) || first < 0 || id < first || id !== store.fileCount - 1
+    || store.rawFiles.length !== store.fileCount || !store.dirty.has(id)) {
+    return "Only the most recently added encounter table can be deleted.";
+  }
+
+  const unavailable = "Load map headers to check whether this encounter table is in use.";
+  try {
+    project.headers ??= parseHeaders(project);
+  } catch {
+    return unavailable;
+  }
+  if (!project.headers.count) return unavailable;
+  for (let rowId = 1; rowId <= project.headers.count; rowId++) {
+    const row = project.headers.rows[rowId];
+    if (!row) return unavailable;
+    if (getHeaderEncounterId(project, row) === id) return `Reassign map header #${row.index} before deleting this encounter table.`;
+  }
+}
+
+export function deleteEncounter(project: ProjectState, id: number): void {
+  const blocker = encounterDeletionBlocker(project, id);
+  if (blocker) throw new Error(blocker);
+  const store = project.narcs.encounters!;
+  const names = store.filenames;
+  if (names && (names.files.length || names.folders.length)) {
+    // addEncounter puts each named member in its own new root directory.
+    const folder = names.folders.at(-1)?.[1];
+    if (!folder || folder.firstId !== id || folder.files.length !== 1 || folder.files[0] !== `encounter_${id}.bin` || folder.folders.length) {
+      throw new Error("The encounter archive's file names have changed.");
+    }
+    names.folders.pop();
+  }
+  store.rawFiles.pop();
+  store.fileCount = store.rawFiles.length;
+  store.records.delete(id);
+  store.dirty.delete(id);
+  store.structureDirty = true;
+  store.revision = (store.revision ?? 0) + 1;
+
+  // A later addition reuses this ID. Don't carry over its field edit markers.
+  if (project.actionChangelog) {
+    const prefixes = [`encounter:${id}:`, `encounter-copy:${id}:`, `encounter-season-copy:${id}:`];
+    project.actionChangelog.entries = project.actionChangelog.entries.filter(({ key }) => !prefixes.some((prefix) => key.startsWith(prefix)));
+  }
+  recordGenericChange(project, "encounters", `Deleted encounter table ${id}.`, `Encounter ${id}`, { key: `encounter-delete:${id}` });
 }
 
 export function getEncounterRecord(project: ProjectState, encounterId: number): EncounterRecord {

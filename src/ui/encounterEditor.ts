@@ -4,8 +4,11 @@ import waterIcon from "../assets/svgs/water.svg?raw";
 import { ENCOUNTER_SEASONS, isGen4Project } from "../pokeweb/constants";
 import { supportsDexAreas } from "../pokeweb/dexAreaModel";
 import {
+  addEncounter,
   copyEncounterData,
   copyEncounterSeason,
+  deleteEncounter,
+  encounterDeletionBlocker,
   encounterKindHasLevels,
   encounterKindHasPercent,
   encounterKindHasRate,
@@ -78,6 +81,8 @@ export function selectEncounterArea(project: ProjectState, encounterId: number):
 
 export function renderEncounterEditor(project: ProjectState, root: HTMLElement, onDirty?: () => void): void {
   const count = getEncounterCount(project);
+  // Header assignments can change in place between visits to this editor.
+  if (project.headers) headerBackgrounds.delete(project.headers);
   const state = editorStates.get(project) ?? { encounterId: 0, season: "spring", group: "grass", filter: "all", search: "", linked: new Map() };
   editorStates.set(project, state);
   if (state.encounterId >= count) state.encounterId = 0;
@@ -162,6 +167,7 @@ export function renderEncounterEditor(project: ProjectState, root: HTMLElement, 
     marks();
   };
   const refresh = () => {
+    if (!getEncounterCount(project)) return;
     patchDetail(detail, html(), install);
     marks();
   };
@@ -191,7 +197,16 @@ export function renderEncounterEditor(project: ProjectState, root: HTMLElement, 
 
   const select = (id: number, scroll = false) => {
     state.encounterId = id;
+    if (deleteButton) {
+      const blocker = encounterDeletionBlocker(project, id);
+      deleteButton.disabled = Boolean(blocker);
+      deleteButton.title = blocker ?? `Delete encounter table #${id}`;
+    }
     markSelectedRow(list, `[data-area="${id}"]`, scroll);
+    if (!getEncounterCount(project)) {
+      detail.replaceChildren();
+      return;
+    }
     const hadDetail = Boolean(detail.firstElementChild);
     render();
     if (hadDetail) detail.scrollTop = 0;
@@ -249,7 +264,20 @@ export function renderEncounterEditor(project: ProjectState, root: HTMLElement, 
   });
   attachListArrows(list, "[data-area]", (row) => select(Number(row.dataset.area), true));
 
-  renderPageActions(project, count, () => state.encounterId, (sourceId) => {
+  const deleteButton = renderPageActions(project, count, () => state.encounterId, (id, action) => {
+    window.clearTimeout(Number(searchInput.dataset.timer));
+    state.search = "";
+    searchInput.value = state.search;
+    state.filter = "all";
+    filterSelect.value = state.filter;
+    if (action === "add") list.insertAdjacentHTML("beforeend", renderAreaRow(project, id));
+    else {
+      state.linked.delete(id);
+      list.querySelector(`[data-area="${id}"]`)?.remove();
+    }
+    filter();
+    select(Math.max(0, getEncounterCount(project) - 1), true);
+  }, (sourceId) => {
     copyEncounterData(project, state.encounterId, sourceId);
     state.linked.delete(state.encounterId);
     onDirty?.();
@@ -265,14 +293,18 @@ function renderPageActions(
   project: ProjectState,
   count: number,
   currentId: () => number,
+  onResize: (id: number, action: "add" | "delete") => void,
   copyFrom: (sourceId: number) => void,
   onDirty?: () => void,
-): void {
+): HTMLButtonElement | undefined {
   const pageActions = document.getElementById("page-actions");
   if (!pageActions) return;
-  const options = Array.from({ length: count }, (_unused, id) => `<option value="${id}">${id} · ${escapeHtml(areaName(getEncounterRecord(project, id)))}</option>`).join("");
+  const option = (id: number) => `<option value="${id}">${id} · ${escapeHtml(areaName(getEncounterRecord(project, id)))}</option>`;
+  const options = Array.from({ length: count }, (_unused, id) => option(id)).join("");
   pageActions.innerHTML = `
-    <details class="en-copy">
+    <button class="btn" type="button" data-encounter-add>+ Encounter</button>
+    <button class="btn -remove" type="button" data-encounter-delete disabled>− Encounter</button>
+    <details class="en-copy" ${count < 2 ? "hidden" : ""}>
       <summary class="btn">Copy from area</summary>
       <div class="en-copy-pop">
         <label class="md-label" for="encounter-copy-source">Replace this area with</label>
@@ -286,6 +318,33 @@ function renderPageActions(
   bindDexAreaSync(project, pageActions, onDirty);
   const copy = pageActions.querySelector<HTMLDetailsElement>(".en-copy")!;
   const source = pageActions.querySelector<HTMLSelectElement>("#encounter-copy-source")!;
+  pageActions.querySelector("[data-encounter-add]")?.addEventListener("click", () => {
+    try {
+      const id = addEncounter(project);
+      onDirty?.();
+      copy.open = false;
+      source.insertAdjacentHTML("beforeend", option(id));
+      copy.hidden = id === 0;
+      onResize(id, "add");
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : String(error));
+    }
+  });
+  const deleteButton = pageActions.querySelector<HTMLButtonElement>("[data-encounter-delete]")!;
+  deleteButton.addEventListener("click", () => {
+    const id = currentId();
+    if (!window.confirm(`Delete encounter table #${id} and all its slots?`)) return;
+    try {
+      deleteEncounter(project, id);
+      onDirty?.();
+      copy.open = false;
+      source.remove(id);
+      copy.hidden = source.options.length < 2;
+      onResize(id, "delete");
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : String(error));
+    }
+  });
   copy.addEventListener("toggle", () => {
     if (copy.open) source.value = String(currentId() === 0 ? 1 : 0);
   });
@@ -317,6 +376,7 @@ function renderPageActions(
       }, 2500);
     }
   });
+  return deleteButton;
 }
 
 // ---------- List ----------

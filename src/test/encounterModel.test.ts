@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { readU16 } from "../nds/binary";
+import { Folder } from "../nds/fnt";
+import { NARC } from "../nds/narc";
+import { clearActionChangelog } from "../pokeweb/actionChangelog";
 import type { NarcName } from "../pokeweb/constants";
+import { replaceRomFile } from "../pokeweb/fileSystemModel";
 import { getNarcFormats, type FieldSpec } from "../pokeweb/formats";
 import {
+  addEncounter,
   copyEncounterData,
   copyEncounterSeason,
+  deleteEncounter,
+  encounterDeletionBlocker,
   encounterKindLabel,
   getEncounterAutofills,
   getEncounterRecord,
@@ -12,10 +19,133 @@ import {
   syncEncountersToDexHabitats,
   updateEncounterField,
 } from "../pokeweb/encounterModel";
+import { getHeaderEncounterId, parseHeaders, updateHeaderField } from "../pokeweb/headerModel";
+import { createProjectDocument } from "../pokeweb/projectDocument";
 import { materializeProjectEdits } from "../pokeweb/projectMaterialize";
+import { openProjectSession } from "../pokeweb/projectSession";
 import { decodeRecord, type NarcStore, type ProjectState } from "../pokeweb/projectStore";
 
 describe("encounterModel", () => {
+  it("removes only appended tables in reverse order and reuses the ID without stale edits", () => {
+    const project = makeProject();
+    const store = project.narcs.encounters!;
+    store.filenames = new Folder({ files: ["a.bin", "b.bin"] });
+    const originalNames = store.filenames;
+    const originals = store.rawFiles.slice();
+    const first = addEncounter(project);
+    const last = addEncounter(project);
+    copyEncounterData(project, last, 1);
+    updateEncounterField(project, last, "spring_grass_rate", "42");
+    expect(() => deleteEncounter(project, first)).toThrow(/most recently added/u);
+    expect(store.fileCount).toBe(4);
+    expect(encounterDeletionBlocker(project, last)).toBeUndefined();
+    deleteEncounter(project, last);
+    expect(store.fileCount).toBe(3);
+    expect(store.records.has(last)).toBe(false);
+    expect(store.dirty).toEqual(new Set([first]));
+    expect(addEncounter(project)).toBe(last);
+    expect(getEncounterRecord(project, last).raw.spring_grass_rate).toBe(0);
+    expect(project.actionChangelog!.entries.some(({ key }) => key === `encounter:${last}:spring_grass_rate`)).toBe(false);
+    deleteEncounter(project, last);
+    deleteEncounter(project, first);
+    expect(store.filenames).toEqual(originalNames);
+    expect(store.rawFiles).toEqual(originals);
+    updateEncounterField(project, 1, "spring_grass_rate", "42");
+    expect(() => deleteEncounter(project, 1)).toThrow(/most recently added/u);
+  });
+
+  it("keeps the deletion boundary across project saves, including earlier additions with changelog evidence", () => {
+    const project = makeProject();
+    project.narcs.headers = makeStore("headers", packRows(project.formats.headers!, [{ encounter_id: 1 }]), 1);
+    const first = addEncounter(project);
+    const last = addEncounter(project);
+    const legacy = structuredClone(createProjectDocument(project, false));
+    delete legacy.firstAddedEncounterId;
+    const migrated = openProjectSession(legacy);
+    clearActionChangelog(migrated);
+    const reopened = openProjectSession(structuredClone(createProjectDocument(migrated, false)));
+    deleteEncounter(reopened, last);
+    deleteEncounter(reopened, first);
+    expect(reopened.narcs.encounters!.fileCount).toBe(2);
+    expect(() => deleteEncounter(reopened, 1)).toThrow(/most recently added/u);
+  });
+
+  it("blocks deletion if headers cannot be checked or a packed header still references the table", () => {
+    const project = makeProject();
+    const id = addEncounter(project);
+    project.headers = undefined;
+    expect(() => deleteEncounter(project, id)).toThrow(/Load map headers/u);
+    project.narcs.headers = makeStore("headers", packRows(project.formats.headers!, [
+      { encounter_id: 1 }, { encounter_id: id, unknown_4: 0xc0 },
+    ]), 1);
+    expect(() => deleteEncounter(project, id)).toThrow(/header #1/u);
+    expect(project.narcs.encounters!.fileCount).toBe(3);
+    updateHeaderField(project, 2, "encounter_id", "None");
+    deleteEncounter(project, id);
+    expect(project.narcs.encounters!.fileCount).toBe(2);
+  });
+
+  it("protects a replacement archive even when its last ID matches a previous addition", () => {
+    const project = makeProject();
+    const id = addEncounter(project);
+    const replacement = new NARC();
+    replacement.files = Array.from({ length: id + 1 }, () => new Uint8Array(232));
+    replaceRomFile(project, { idCode: "TEST" }, project.narcs.encounters!.fileId, replacement.save());
+    expect(() => deleteEncounter(project, id)).toThrow(/most recently added/u);
+    deleteEncounter(project, addEncounter(project));
+    expect(project.narcs.encounters!.fileCount).toBe(id + 1);
+  });
+
+  it("appends an independent blank table and saves its seasonal edits and header assignment", () => {
+    const project = makeProject();
+    const store = project.narcs.encounters!;
+    const originals = store.rawFiles.map((file) => file.slice());
+    project.texts.banks.locations = ["Route 1", "Route 1 Gate"];
+    project.narcs.headers = makeStore("headers", packRows(project.formats.headers!, [
+      { encounter_id: 1, unknown_4: 0xa0 }, { encounter_id: 1, location_name_id: 1 },
+    ]), 1);
+    project.headers = parseHeaders(project);
+
+    const id = addEncounter(project);
+    expect(id).toBe(2);
+    expect(store.fileCount).toBe(3);
+    expect(store.rawFiles[id]).toEqual(new Uint8Array(928));
+    expect(store.dirty).toEqual(new Set([id]));
+    expect(getEncounterRecord(project, id).locations).toEqual([]);
+    expect(getEncounterRecord(project, 1).locations).toHaveLength(2);
+    updateHeaderField(project, 1, "encounter_id", String(id));
+    updateEncounterField(project, id, "winter_grass_rate", "20");
+    updateEncounterField(project, id, "winter_grass_slot_0", "Ivysaur");
+
+    const reopened = openProjectSession(structuredClone(createProjectDocument(project, false)));
+    const encounter = getEncounterRecord(reopened, id);
+    expect(encounter.locations).toEqual(["Route 1 (1)"]);
+    expect(getHeaderEncounterId(reopened, reopened.headers!.rows[1])).toBe(id);
+    expect(reopened.headers!.rows[1].unknown_4).toBe(0xa0);
+    expect(getEncounterRecord(reopened, 1).locations).toEqual(["Route 1 Gate (2)"]);
+    expect(encounter.raw.spring_grass_rate).toBe(0);
+    expect(encounter.raw.winter_grass_rate).toBe(20);
+    expect(encounter.readable.winter_grass_slot_0).toBe("Ivysaur");
+    expect(reopened.narcs.encounters!.rawFiles.slice(0, id)).toEqual(originals);
+    expect(addEncounter(reopened)).toBe(3);
+  });
+
+  it.each([["Pt", "Pt", 424], ["HG", "HGSS", 196]] as const)("creates editable %s encounter files", (version, rom, size) => {
+    const project = makeGen4EncounterProject(version, rom, [new Uint8Array(size)]);
+    const id = addEncounter(project);
+    expect(project.narcs.encounters!.rawFiles[id]).toHaveLength(size);
+    updateEncounterField(project, id, "spring_grass_rate", "25");
+    const reopened = openProjectSession(structuredClone(createProjectDocument(project, false)));
+    expect(getEncounterRecord(reopened, id).raw.spring_grass_rate).toBe(25);
+  });
+
+  it("stops before the reserved no-encounter ID without changing the archive", () => {
+    const project = makeGen4EncounterProject("SS", "HGSS", Array.from({ length: 255 }, () => new Uint8Array(196)));
+    expect(() => addEncounter(project)).toThrow(/No more encounter IDs/u);
+    expect(project.narcs.encounters!.rawFiles).toHaveLength(255);
+    expect(project.narcs.encounters!.dirty.size).toBe(0);
+  });
+
   it("derives encounter locations, unique wilds, forms, and spring fallback values", () => {
     const project = makeProject();
     const rawRecord = decodeRecord(project, "encounters", 1);
