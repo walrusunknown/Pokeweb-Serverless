@@ -42,7 +42,6 @@ import {
 import { PWAN_FRONT_NCEC_Y } from "../pokeweb/pwanCarrierPatch";
 import { compileGifToPwan, pwanTimeline, PWAN_FRAME_BYTES, PWAN_HEIGHT, PWAN_MAX_TIMELINE, PWAN_PALETTE_COLORS, PWAN_WIDTH } from "../pokeweb/pwanCompiler";
 import type { NarcStore, ProjectState, PwanAnimationOverride } from "../pokeweb/projectStore";
-import { renderPwanAnimationEditor } from "../ui/pwanAnimationEditor";
 
 describe("pwanAnimationModel", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -110,6 +109,7 @@ describe("pwanAnimationModel", () => {
     expect(getPwanRuntimeStatus(project)).toMatchObject({ installed: true, streaming: true });
   });
 
+<<<<<<< HEAD
   it.each(["1", "2"])("updates streaming runtime v%s without rebuilding its animation archives", async (version) => {
     const project = makeRuntimeInstallProject("B2");
     const path = "patches/PokewebAnimStreamsB2.dll";
@@ -145,6 +145,8 @@ describe("pwanAnimationModel", () => {
     expect(root.innerHTML).toContain('id="pwan-back-gif"');
   });
 
+=======
+>>>>>>> parent of 12f858d2 (remove bundled animated sprite library [skip tests])
   it("installs the White 2 streaming runtime and no legacy monolith", async () => {
     const project = makeRuntimeInstallProject("W2");
     stubRuntimeAssetFetch();

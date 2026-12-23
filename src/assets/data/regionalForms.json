@@ -1,6 +1,6 @@
 {
  "format": "pokeweb-regional-forms-v1",
- "source": "White2Upgrade data/pml",
+ "source": "White2Upgrade data/pml; PWAN library sprites and icons",
  "forms": [
   {
    "key": "REGIONAL_ALOLA_RATTATA",
@@ -9,6 +9,11 @@
    "family": 19,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "19-1-1095",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      30,
@@ -134,6 +139,11 @@
    "family": 19,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "20-1-1096",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      75,
@@ -260,6 +270,11 @@
    "family": 172,
    "w2uForm": 3,
    "suffix": "Alola",
+   "library": "26-3-1099",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      60,
@@ -416,6 +431,11 @@
    "family": 27,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "27-1-1100",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      50,
@@ -562,6 +582,11 @@
    "family": 27,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "28-1-1101",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      75,
@@ -713,6 +738,11 @@
    "family": 37,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "37-1-1102",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      38,
@@ -848,6 +878,11 @@
    "family": 37,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "38-1-1103",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      73,
@@ -985,6 +1020,11 @@
    "family": 50,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "50-1-1104",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      10,
@@ -1114,6 +1154,11 @@
    "family": 50,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "51-1-1105",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      35,
@@ -1248,6 +1293,11 @@
    "family": 52,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "52-1-1106",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      40,
@@ -1374,6 +1424,11 @@
    "family": 52,
    "w2uForm": 2,
    "suffix": "Galar",
+   "library": "52-2-1107",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      50,
@@ -1496,6 +1551,11 @@
    "family": 52,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "53-1-1108",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      65,
@@ -1631,6 +1691,11 @@
    "family": 58,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "58-1-1109",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      60,
@@ -1764,6 +1829,11 @@
    "family": 58,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "59-1-1110",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      95,
@@ -1907,6 +1977,11 @@
    "family": 74,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "74-1-1111",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      40,
@@ -2048,6 +2123,11 @@
    "family": 74,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "75-1-1112",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      55,
@@ -2189,6 +2269,11 @@
    "family": 74,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "76-1-1113",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      80,
@@ -2323,6 +2408,11 @@
    "family": 77,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "77-1-1114",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      50,
@@ -2454,6 +2544,11 @@
    "family": 77,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "78-1-1115",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      65,
@@ -2590,6 +2685,11 @@
    "family": 79,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "79-1-1116",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      90,
@@ -2737,6 +2837,11 @@
    "family": 79,
    "w2uForm": 2,
    "suffix": "Galar",
+   "library": "80-2-1118",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      95,
@@ -2884,6 +2989,11 @@
    "family": 83,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "83-1-1119",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      52,
@@ -3011,6 +3121,11 @@
    "family": 88,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "88-1-1120",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      80,
@@ -3153,6 +3268,11 @@
    "family": 88,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "89-1-1121",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      105,
@@ -3288,6 +3408,11 @@
    "family": 100,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "100-1-1122",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      40,
@@ -3430,6 +3555,11 @@
    "family": 100,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "101-1-1123",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      60,
@@ -3570,6 +3700,11 @@
    "family": 102,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "103-1-1124",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      95,
@@ -3713,6 +3848,11 @@
    "family": 104,
    "w2uForm": 1,
    "suffix": "Alola",
+   "library": "105-1-1125",
+   "credits": {
+    "front": "Smogon Sprite Project",
+    "back": "Smogon Sprite Project"
+   },
    "personal": {
     "stats": [
      60,
@@ -3861,6 +4001,11 @@
    "family": 109,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "110-1-1126",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      65,
@@ -4026,6 +4171,11 @@
    "family": 439,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "122-1-1127",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      50,
@@ -4199,6 +4349,11 @@
    "family": 128,
    "w2uForm": 1,
    "suffix": "Paldea-Combat",
+   "library": "128-1-1128",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      75,
@@ -4326,6 +4481,11 @@
    "family": 128,
    "w2uForm": 2,
    "suffix": "Paldea-Blaze",
+   "library": "128-2-1129",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      75,
@@ -4453,6 +4613,11 @@
    "family": 128,
    "w2uForm": 3,
    "suffix": "Paldea-Aqua",
+   "library": "128-3-1130",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      75,
@@ -4581,6 +4746,11 @@
    "family": 144,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "144-1-1131",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      90,
@@ -4712,6 +4882,11 @@
    "family": 145,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "145-1-1132",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      90,
@@ -4843,6 +5018,11 @@
    "family": 146,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "146-1-1133",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      90,
@@ -4978,6 +5158,11 @@
    "family": 155,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "157-1-1134",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      73,
@@ -5117,6 +5302,11 @@
    "family": 194,
    "w2uForm": 1,
    "suffix": "Paldea",
+   "library": "194-1-1135",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      55,
@@ -5231,6 +5421,11 @@
    "family": 79,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "199-1-1136",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      95,
@@ -5403,6 +5598,11 @@
    "family": 211,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "211-1-1137",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      65,
@@ -5539,6 +5739,11 @@
    "family": 215,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "215-1-1138",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      55,
@@ -5657,6 +5862,11 @@
    "family": 222,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "222-1-1139",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      60,
@@ -5776,6 +5986,11 @@
    "family": 263,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "263-1-1140",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      38,
@@ -5906,6 +6121,11 @@
    "family": 263,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "264-1-1141",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      78,
@@ -6045,6 +6265,11 @@
    "family": 501,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "503-1-1142",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      90,
@@ -6188,6 +6413,11 @@
    "family": 548,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "549-1-1143",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      70,
@@ -6350,6 +6580,11 @@
    "family": 554,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "554-1-1144",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      70,
@@ -6479,6 +6714,11 @@
    "family": 554,
    "w2uForm": 2,
    "suffix": "Galar",
+   "library": "555-2-1146",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      105,
@@ -6609,6 +6849,11 @@
    "family": 554,
    "w2uForm": 3,
    "suffix": "Galar-Zen",
+   "library": "555-3-1147",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      105,
@@ -6755,6 +7000,11 @@
    "family": 562,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "562-1-1148",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      38,
@@ -6891,6 +7141,11 @@
    "family": 570,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "570-1-1149",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      35,
@@ -7021,6 +7276,11 @@
    "family": 570,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "571-1-1150",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      55,
@@ -7152,6 +7412,11 @@
    "family": 618,
    "w2uForm": 1,
    "suffix": "Galar",
+   "library": "618-1-1151",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      109,
@@ -7283,6 +7548,11 @@
    "family": 627,
    "w2uForm": 1,
    "suffix": "Hisui",
+   "library": "628-1-1152",
+   "credits": {
+    "front": "Smogon/Sprites Animados Contributors",
+    "back": "Smogon/Sprites Animados Contributors"
+   },
    "personal": {
     "stats": [
      110,
