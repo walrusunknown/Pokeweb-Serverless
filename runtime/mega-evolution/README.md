@@ -158,15 +158,9 @@ installs. The full Mega Pokémon installer keeps assigned dialogue when added to
 
 ## Mega Pokémon (content package)
 
-<<<<<<< HEAD
 **Install Mega Pokémon** adds the preset forms, items and routes through `src/pokeweb/megaContentModel.ts`. It
 installs Fairy Type Support, Move Expansion, Item Expansion, the PWAN runtime and the Mega runtime when needed. From `src/assets/data/megaContent.json` + `src/assets/mega/megaContent.zip`
 (built by `content/build_content.py` from pokebw2's `res/w2u` data and White2Upgrade's item
-=======
-`src/pokeweb/megaContentModel.ts`, installed by the card's one **Install Mega Evolution** button, which also installs
-Move Expansion, Item Expansion, the PWAN runtime and this runtime when missing. From `src/assets/data/megaContent.json` + `src/assets/mega/megaContent.zip`
-(built by `content/build_content.py` from pokebw2's `res/w2u` data, Pokeweb's PWAN library and White2Upgrade's item
->>>>>>> parent of 12f858d2 (remove bundled animated sprite library [skip tests])
 icons and animation):
 
 - 71 Mega forms of species 1-649 (`addPokemonForm`, then stats, types, abilities, height, weight from pokebw2's

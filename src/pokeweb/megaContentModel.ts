@@ -8,13 +8,8 @@ import { getItemExpansionStatus, isItemExpansionInstalled, expandedItemArticle, 
 import { writeItemSprite } from "./itemSpriteModel";
 import { stageMegaBattleMessages } from "./megaBattleMessages";
 import { megaFormSuffix, nameMegaForm } from "./megaEditorModel";
-<<<<<<< HEAD
-import { UNIVERSAL_STONE_CLASSES, getMegaEvolutionStatus, isMegaEvolutionInstalled, materializeMegaEvolutionTable, megaEvolutionVersion, stageMegaEvolution, type MegaEvolutionConfig, type MegaRoute } from "./megaEvolutionModel";
-import { allocateMoveExpansionParticleAssets, detectMoveExpansionPatch, MOVE_ANIMATION_ARCHIVE_OFFSET } from "./moveExpansionPatch";
-=======
 import { UNIVERSAL_STONE_CLASSES, getMegaEvolutionStatus, isMegaEvolutionInstalled, materializeMegaEvolutionTable, megaEvolutionVersion, stageMegaEvolution, type MegaRoute } from "./megaEvolutionModel";
-import { allocateMoveExpansionParticleAssets, detectMoveExpansionPatch } from "./moveExpansionPatch";
->>>>>>> parent of 12f858d2 (remove bundled animated sprite library [skip tests])
+import { allocateMoveExpansionParticleAssets, detectMoveExpansionPatch, MOVE_ANIMATION_ARCHIVE_OFFSET } from "./moveExpansionPatch";
 import { addPokemonForm } from "./pokemonFormModel";
 import { addFairyTypeSupport, addMoveExpansion, detectFairyTypePatch } from "./romPatchModel";
 import { updatePokemonField } from "./pokemonModel";
@@ -647,6 +642,16 @@ export async function installMegaContent(
   if (fairyBefore === "unpatched") await addFairyTypeSupport(project, { updateModernFairyTypings: true });
   let moveExpansion: MegaContentReport["moveExpansion"] = "present";
   const moveState = detectMoveExpansionPatch(project);
+  if (moveState === "unpatched" || moveState === "routing-only") {
+    await addMoveExpansion(project);
+    moveExpansion = "installed";
+  } else if (moveState !== "patched") {
+    moveExpansion = "unavailable";
+  }
+  const report = await install((staged) => stageMegaContent(staged, options));
+  return { ...report, moveExpansion, fairyTypeInstalled: fairyBefore === "unpatched" && detectFairyTypePatch(project) === "patched" };
+}
+
   if (moveState === "unpatched" || moveState === "routing-only") {
     await addMoveExpansion(project);
     moveExpansion = "installed";
