@@ -30,6 +30,7 @@ export const textRepairs:Record<number,string>={
  90:"VAR(65280, 2)ReadyVAR(65280, 0)VAR(48642, 30)\\r\\nLet’s go!"
 };
 export function advancedTexts(id:number) {
+ if(id===56)return ["Take this Potion!", "Good luck!"];
  if(id===104)return ["Ready? We’ll battle together!", "Nice teamwork!"];
  if(id===103)return ["Tepig joined your party!", "Tepig was sent to the PC!", "Make room for Tepig and come back.", "Tepig is already yours!"];
  if(id===57)return ["Your friend is the one with\\nthe VAR(257, 0), isn't he?"];
@@ -55,7 +56,7 @@ export function advancedTexts(id:number) {
  return ["Hello, Trainer!","Welcome back!","See you soon!"];
 }
 export const battlePrizes = [73, 75, 80];
-export const advancedFlags=[60,61,63,65,66,73,74,75,77,79,80,81,82,84,85,103,107,108,110,111,112,115];
+export const advancedFlags=[56,60,61,63,65,66,73,74,75,77,79,80,81,82,84,85,103,107,108,110,111,112,115];
 export const advancedStages=[59,64,94,95,96,97,98,99,100,101,102,106,107,108,111,112,116];
 export const onLoad=[26,94,95,98,101,102,104];
 
@@ -90,7 +91,7 @@ export function advancedExample(id:number,b:LessonBindings){
  const msg=(i:number)=>`announce ${m[i]}`;
  const give = (item: "ITEM_POTION" | "ITEM_POKE_BALL" | "ITEM_ANTIDOTE", count: number, success: string, full: number) =>
    "has_space = item_check_space " + item + ", " + count + "\n"
-   + branch("has_space", "give_item item: " + item + ", quantity: " + count + "\n" + success, t(full));
+   + branch("has_space", "give_item_unchecked item: " + item + ", quantity: " + count + "\n" + success, t(full));
  const fight=(trainer:number,win=t(1),partner=false)=>(partner?`call_trainer_multi_battle ${trainer}, 376, 377, 0`:`call_trainer_battle ${trainer}, 0, 0`)+"\nbattle_won = trainer_battle_is_victory\n"+branch("battle_won == 1","call_trainer_battle_end\n"+win,"call_trainer_lose");
  const doubles=(team:number,min:number,win?:string)=>"poke_party_get_count party_count, PARTY_COUNT_BATTLE_READY\n"+branch("party_count >= "+min,fight(team,win),t(2));
  const wild=(species:string,level:number,save:boolean)=>`pv_play ${species}, 0\npv_wait\ncall_wild_battle_ex ${species}, ${level}, 0, WILD_BATTLE_LEGENDARY_RETRY\nwild_battle_is_victory battle_won\n`+branch("battle_won == 1","call_wild_battle_end"+(save?"\nwild_battle_get_result encounter_result\n"+branch("encounter_result == 0",remember+"\nactor_delete "+actor,msg(0)):""),"call_wild_lose");
@@ -98,7 +99,10 @@ export function advancedExample(id:number,b:LessonBindings){
  let body=t(0),extra="",initial="",change="",travel="";
  const edit=(to:string,from="# Restore the missing command")=>{change=to;initial=from};
  switch(id){
- case 54:case 56:body+="\ngive_item item: ITEM_POTION, quantity: 1";break;
+ case 54:body+="\ngive_item item: ITEM_POTION, quantity: 1";break;
+ case 56:
+   body = `give_item_once ITEM_POTION, 1, flag: ${flag},\n  before_msg: ${m[0]}, after_msg: ${m[1]}, repeat_msg: ${m[1]}`;
+   break;
  case 55:body="amount = 3\nacademy_prize";extra="def academy_prize\n  give_item item: ITEM_POTION, quantity: amount\n  return\nend";edit("amount = 3","amount = 1");break;
  case 57:{
  const put=(species:number)=>"word_set_poke_species 0, "+academySpeciesName(species);

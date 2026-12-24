@@ -23,7 +23,8 @@ export function exampleTexts(id: number): string[] {
   if(id>50)return advancedTexts(id);
   if (id === 32) return ["Pick a partner!", "Snivy", "Tepig", "Oshawott", "Cancel", "Your team is full!", "Take good care of it!"];
   if ([29, 30, 31].includes(id)) return ["A new friend for you!", "Your team is full!", "How is your partner?"];
-  if ([11, 12].includes(id))
+  if (id === 12) return ["Here is a Potion!", "Enjoy your gift!", "Already got one!"];
+  if (id === 11)
     return ["Here is a Potion!", "Enjoy your gift!", "Already got one!", "Come back later.", "Make room in your Bag."];
   if ([13, 21].includes(id))
     return ["Would you like a gift?", "Enjoy your gift!", "Already got one!", "Come back later.", "Make room in your Bag."];
@@ -51,7 +52,7 @@ export function lessonExample(id: number, b: LessonBindings) {
   const talk = (i: number) => `say message: ${m[i]}`;
   const message = (i: number) => `announce ${m[i]}`;
   const ask = `player_choice = ask message: ${m[0]}`;
-  const reply = (i: number, speaker: number) => `msg_actor_ex CURRENT_TEXT_BANK, ${m[i]}, ${speaker}, 0, 0\nwait_last\nmsg_win_close_all`;
+  const reply = (i: number, speaker: number) => `say_and_close ${m[i]}, actor: ${speaker}`;
   const choose = (condition: string, yes: string, no?: string) =>
     `if ${condition}\n${indent(yes)}${no ? "\nelse\n" + indent(no) : ""}\nend`;
   const onYes = (yes: string, no: string) => ask + "\n" + choose("player_choice == ANSWER_YES", yes, no);
@@ -60,7 +61,7 @@ export function lessonExample(id: number, b: LessonBindings) {
     seen = `flag_set?(${flag})`;
   const award = (n: number) =>
     `has_space = item_check_space ITEM_POTION, ${n}\n` +
-    choose("has_space", `give_item item: ITEM_POTION, quantity: ${n}\n${remember}\n${talk(1)}`, talk(4));
+    choose("has_space", `give_item_unchecked item: ITEM_POTION, quantity: ${n}\n${remember}\n${talk(1)}`, talk(4));
   const shift = (zone: number, x: number, y: number) =>
     `warp_to zone: ${zone}, x: ${x}, z: ${y}`;
   const travel = shift(d.zone, d.x, d.y);
@@ -97,18 +98,18 @@ export function lessonExample(id: number, b: LessonBindings) {
       edit("give_item item: ITEM_POTION, quantity: 1");
       break;
     case 11:
-    case 12:
-    case 13: {
-      const n = id === 13 ? 2 : 1;
-      body = choose(seen, talk(2), id === 13 ? onYes(award(n), talk(3)) : talk(0) + "\n" + award(n));
-      if (id === 11) edit(remember);
-      if (id === 12) edit(talk(2), talk(0));
-      if (id === 13) {
-        edit(award(2), award(1));
-        starterBody = choose(seen, talk(2), onYes(award(1), talk(3)));
-      }
+      body = choose(seen, talk(2), talk(0) + "\n" + award(1));
+      edit(remember);
       break;
-    }
+    case 12:
+      body = `give_item_once ITEM_POTION, 1, flag: ${flag},\n  before_msg: ${m[0]}, after_msg: ${m[1]}, repeat_msg: ${m[2]}`;
+      edit(`repeat_msg: ${m[2]}`, `repeat_msg: ${m[0]}`);
+      break;
+    case 13:
+      body = choose(seen, talk(2), onYes(award(2), talk(3)));
+      edit(award(2), award(1));
+      starterBody = choose(seen, talk(2), onYes(award(1), talk(3)));
+      break;
     case 14:
       body = onYes(talk(1), talk(2));
       edit(talk(2), talk(1));
@@ -235,17 +236,17 @@ export function lessonExample(id: number, b: LessonBindings) {
       edit(`say ${m[1]}, actor: ${other}`, `say ${m[1]}, actor: ${actor}`);
       break;
     case 45:
-      body = `apply_movement ${actor}, :react\napply_movement ACTOR_PLAYER, :react\nwait_movement\n${talk(0)}`;
+      body = `move_together ${actor}, :react, ACTOR_PLAYER, :react\n${talk(0)}`;
       extra = "movement :react do\n  exclamation 1\nend";
-      edit("apply_movement ACTOR_PLAYER, :react");
+      edit(`move_together ${actor}, :react, ACTOR_PLAYER, :react`, `move_actor ${actor}, :react`);
       break;
     case 46:
       body = "fade_out_black_q\nfade_wait\nplay_sound 1351\nsleep 15\nfade_in_black_q\nfade_wait\n" + talk(0);
       edit("play_sound 1351", "play_sound 1350");
       break;
     case 47:
-      body = `ev_camera_init\nev_camera_unbind\nev_camera_move_to 9688, 0, 708608, ${b.x * 65536}, 0, ${b.y * 65536}, 30\nev_camera_wait\n${talk(0)}\nev_camera_move_to_default 60\nev_camera_wait\nev_camera_rebind\nev_camera_end`;
-      edit("default 60", "default 30");
+      body = `pan_camera 9688, 0, 708608, ${b.x * 65536}, 0, ${b.y * 65536}, 30\n${talk(0)}\nreturn_camera 60`;
+      edit("return_camera 60", "return_camera 30");
       break;
     case 48:
       body = `move_actor ${other}, :react\n${reply(0, other)}\nstage = 1`;

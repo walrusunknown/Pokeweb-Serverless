@@ -1,7 +1,7 @@
 import { readU16 } from "../nds/binary";
 import { bw2CommandByName } from "./bw2ScriptCompiler/commands";
 import { bw2ScriptMacroByName, bw2ScriptMacroSequence } from "./bw2ScriptCompiler/macros";
-import type { Statement } from "./bw2ScriptCompiler/types";
+import type { SourcePosition, Statement, Value } from "./bw2ScriptCompiler/types";
 import { parseHeaders } from "./headerModel";
 import type { ProjectState } from "./projectStore";
 import { decodeGen5TextBank, encodeGen5TextBank, type Gen5TextEntry } from "./text";
@@ -29,30 +29,42 @@ export function bw2ScriptTextBanks(project: ProjectState, fileId: number): Bw2Sc
 
 /** Resolve documented actor/sign messages, and system messages, including their verified macro
  * expansions. Runtime work values are never guessed as static text IDs. */
-export function bw2ScriptMessageReference(call: Bw2ScriptCall | undefined, constants: ReadonlyMap<string, number>, overlayId?: number): Bw2ScriptMessageReference | undefined {
+export function bw2ScriptMessageReference(call: Bw2ScriptCall | undefined, constants: ReadonlyMap<string, number>, overlayId?: number, cursor?: SourcePosition & { word?: string }): Bw2ScriptMessageReference | undefined {
   if (!call || call.helperOnly) return;
   let opcode = bw2CommandByName(call.name, true, overlayId)?.opcode;
   let args = call.args;
   const macro = bw2ScriptMacroByName(call.name);
+  if (call.name === "give_item_once") {
+    // The global script reads all three messages from the caller's story bank.
+    const messages = args.slice(3);
+    if (messages.length !== 3) return;
+    const line = messages.filter(arg => arg.line === cursor?.line).sort((a, b) => b.column - a.column);
+    const keyword = macro?.parameters.findIndex(param => param.name === cursor?.word) ?? -1;
+    const message = keyword >= 3 ? args[keyword] : line.find(arg => arg.column <= (cursor?.column ?? 0)) ?? line.at(-1) ?? messages[0];
+    return messageReference(message, 0x400, constants);
+  }
   if (macro) {
     const parameters = Object.fromEntries(macro.parameters.flatMap((parameter, index) =>
       args[index] === undefined ? [] : [[parameter.name, args[index]] as const],
     ));
-    const message = bw2ScriptMacroSequence(macro, parameters).find((command) => [0x34, 0x3c, 0x3d, 0x43].includes(command.opcode));
+    const message = bw2ScriptMacroSequence(macro, parameters).find((command) => [0x34, 0x38, 0x3c, 0x3d, 0x43].includes(command.opcode));
     if (!message) return;
     if (args.length < macro.parameters.filter(parameter => !parameter.optional).length || args.length > macro.parameters.length) return { defaultBank: false, reason: "Complete the macro's arguments to resolve its text." };
     opcode = message.opcode;
     args = message.args.map((arg) => typeof arg === "number" ? { kind: "number", value: arg, line: call.line, column: call.column } : parameters[arg]);
   }
-  if (opcode !== 0x34 && opcode !== 0x3c && opcode !== 0x3d && opcode !== 0x43) return;
-  const implicitBank = opcode === 0x34 || opcode === 0x43;
-  const value = (index: number): number | undefined => {
-    const arg = args[index];
+  if (opcode !== 0x34 && opcode !== 0x38 && opcode !== 0x3c && opcode !== 0x3d && opcode !== 0x43) return;
+  const implicitBank = opcode === 0x34 || opcode === 0x38 || opcode === 0x43;
+  if (args.length !== (opcode === 0x3c ? 5 : implicitBank ? 2 : 4)) return { defaultBank: false, reason: "Complete the message command's arguments to resolve its text." };
+  return messageReference(args[implicitBank ? 0 : 1], implicitBank ? 0x400 : args[0], constants);
+}
+
+function messageReference(message: Value, bank: number | Value, constants: ReadonlyMap<string, number>): Bw2ScriptMessageReference {
+  const value = (arg: Value): number | undefined => {
     const number = arg?.kind === "number" ? arg.value : arg?.kind === "name" ? constants.get(arg.name) : undefined;
     return number !== undefined && Number.isInteger(number) && number >= 0 && number < BW2_SCRIPT_MESSAGE_LIMIT ? number : undefined;
   };
-  if (args.length !== (opcode === 0x3c ? 5 : implicitBank ? 2 : 4)) return { defaultBank: false, reason: "Complete the message command's arguments to resolve its text." };
-  const bankId = implicitBank ? 0x400 : value(0), entryId = value(implicitBank ? 0 : 1);
+  const bankId = typeof bank === "number" ? bank : value(bank), entryId = value(message);
   if (bankId === undefined || entryId === undefined) return { defaultBank: false, reason: "The bank or message ID reads a runtime work variable or an unresolved value." };
   return { entryId, defaultBank: bankId === 0x400, bankId: bankId === 0x400 ? undefined : bankId };
 }

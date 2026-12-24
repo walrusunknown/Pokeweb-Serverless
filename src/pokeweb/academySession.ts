@@ -1,4 +1,5 @@
 import { parseBw2Script } from "./bw2ScriptCompiler/parser";
+import { GIVE_ITEM_ONCE_GLOBAL } from "./bw2ScriptCompiler/macros";
 import { scanGen5InGameTrades } from "./ingameTradeModel";
 import { SaveDocument } from "./save/document";
 import { EventWork } from "./save/eventWork";
@@ -9,13 +10,13 @@ import { NintendoDSRom } from "../nds/rom";
 import { BW2_NARCS, headerDefinitionsFor } from "./constants";
 import { createNarcStore, type ProjectState } from "./projectStore";
 import { activeRomMatchesProject, loadActiveRomBytes } from "./persistence";
-import { parseFieldScriptRuntime } from "./gen5TrainerRuntime";
 import { resolveBw2ScriptOverlay, prepareBw2ScriptOverlayContext } from "./bw2ScriptOverlayContext";
 import { parseHeaders } from "./headerModel";
 import { getOverworldScene, type OverworldScene } from "./overworldModel";
 import { availableHiddenItemSlot,hiddenItemReward,loadHiddenItemTable,placeHiddenItem } from "./hiddenItemModel";
 import { readU16 } from "../nds/binary";
-import {gen5ScriptCommandOffsets,gen5ScriptEntries} from "./gen5ScriptCommands";
+import { globalCallers, globalTarget as resolveGlobal, scriptGlobals } from "./bw2ScriptGlobals";
+import { globalName } from "./bw2ScriptCompiler/globalScripts";
 import {decodeRecord} from "./projectStore";
 import {detectStartersFromScriptBytes} from "./starterModel";
 import {battlePrizes,advancedFlags,advancedStages,guardLessons,stationary,trainerPlacements,textRepairs,partnerPresets,partnerSprites,partnerTrainerIds} from "./academyAdvanced";
@@ -422,11 +423,9 @@ export async function openLesson(project: ProjectState, id: number) {
     preset: id === 104 ? "nate-grass" : id===57?"fire":[33, 34, 35,97,100].includes(id) ? "hurt" : "fresh",
   };
   let globalTarget = "Backing file unavailable for this ROM.";
-  if (id===129 && p.bw2ScriptRuntimeContext) {
-    const {fieldBytes,fieldRamAddress}=p.bw2ScriptRuntimeContext;
-    const runtime=parseFieldScriptRuntime(p.overlays[12]??fieldBytes,fieldRamAddress,p.narcs.scripts!.rawFiles,p.headers!.count);
-    const target=runtime.globals.find(range=>range.start<=2805 && range.end>=2805);
-    if (target && gen5ScriptEntries(p.narcs.scripts!.rawFiles[target.fileId]).length > 2805-target.start) globalTarget=`File ${target.fileId} · entry ${2805-target.start+1}`;
+  if (id === 129) {
+    const target = resolveGlobal(p, scriptGlobals(p, room.file), 2805);
+    if (target) globalTarget = `File ${target.fileId} · entry ${target.entry}`;
   }
   const lesson = { ...lessonById(id) };
   const values: Record<string, number | string | undefined> = {
@@ -584,17 +583,26 @@ export function checkScript(s: LessonSession, code = s.draft.code) {
       });
       return { line: editorLine(c.line), name: cmd?.name, values: c.operands, key: [c.opcode, ...args].join(",") };
     });
-    for (const c of commands) {
-      const index =
+    const inline = result.inlineDialogue?.find(bank => bank.bankId === s.room.bank);
+    function checkMessage(index: number | undefined) {
+      if (index === undefined || index >= 0x4000) return;
+      if (inline && index >= inline.firstId && index < inline.firstId + inline.count) return;
+      if (!s.draft.texts[index]?.trim()) throw Error(`Message ${index} is missing or empty. Open Texts to add it.`);
+    }
+    for (const [i, c] of commands.entries()) {
+      if (c.name === "rt_call_global" && c.values[0] === GIVE_ITEM_ONCE_GLOBAL && i >= 4 &&
+          commands[i - 1].name === "rt_get_text_file" && commands[i - 1].values[0] === 0x8006) {
+        // The three message slots are loaded just before rt_get_text_file.
+        const messages = commands.slice(i - 4, i - 1);
+        if (messages.every((arg, slot) => arg.name === "work_set" && arg.values[0] === 0x8003 + slot))
+          messages.forEach(arg => checkMessage(arg.values[1]));
+      }
+      checkMessage(
         c.name === "message_actor" || c.name === "msg_actor_ex"
           ? c.values[1]
           : ["msg_system", "msg_place_sign", "list_menu_add"].includes(c.name ?? "")
             ? c.values[0]
-            : undefined;
-      const inline = result.inlineDialogue?.find(bank => bank.bankId === s.room.bank);
-      const appended = index !== undefined && inline && index >= inline.firstId && index < inline.firstId + inline.count;
-      if (index !== undefined && index < 0x4000 && !appended && !s.draft.texts[index]?.trim())
-        throw Error(`Message ${index} is missing or empty. Open Texts to add it.`);
+            : undefined);
     }
     if (s.lesson.id > 50 && !s.existing) {
       const needed = [58, 65, 95, 102, 104, 126, 129].includes(s.lesson.id) ? 2 : 1;
@@ -724,7 +732,9 @@ export function checkLesson(s: LessonSession) {
       if (next && normalize(cmd.key) === normalize(next.key)) matched.push(i);
     }
     if (matched.length !== expected.length) throw Error(task + " You can see the line to edit under Hint.");
-    if ([11, 12, 13].includes(id) && actual.filter((c) => c.name === "set_flag").length !== 1)
+    if (id === 12 && (actual.length !== expected.length || actual.some((c, i) => c.key !== expected[i].key)))
+      throw Error("Keep the one-time gift and change only its repeat message.");
+    if ([11, 13].includes(id) && actual.filter((c) => c.name === "set_flag").length !== 1)
       throw Error("Set the reward flag only once, after the gift.");
     for (const [i, cmd] of expected.entries()) {
       const target = cmd.key.match(/jump(\d+)$/);
@@ -844,13 +854,15 @@ function lessonTrace(id:number,p:ProjectState,r:Room,second:Room,stage:number,fl
     case 51:return prompt("Entry",sp.script,"Find NPC "+sp.npc.overworldId+" in Overworld.");
     case 52:return prompt("Message",sp.message,"“"+r.messages[sp.message]+"”");
     case 53:return prompt("Bank",r.bank,`Zone ${r.zone} · ${r.scene.locationName}\nOverworld file ${r.scene.overworldId}\nScript file ${r.file} · Entry ${sp.script}\nText bank ${r.bank} · Message ${sp.message}`);
-    case 54:return prompt("Global ID",2805,compileBw2Script("preserve_layout\nscript :gift, entry: 1 do\n give_item item: 17, quantity: 1\n halt\nend").instructions.map(c=>bw2CommandByOpcode(c.opcode)?.name+" "+c.operands.join(", ")).join("\n"));
+    case 54:return prompt("Global ID",2805,compileBw2Script("preserve_layout\nscript :gift, entry: 1 do\n give_item item: 17, quantity: 1\n halt\nend").instructions.map(c=>c.opcode===28 ? `rt_call_global ${globalName(c.operands[0])}  # ${c.operands[0]}` : bw2CommandByOpcode(c.opcode)?.name+" "+c.operands.join(", ")).join("\n"));
     case 56:{
-      const hits:string[]=[];
-      p.narcs.scripts!.rawFiles.forEach((bytes,file)=>{
-        const calls=gen5ScriptCommandOffsets(bytes,"BW2").filter(at=>[27,28].includes(readU16(bytes,at))&&readU16(bytes,at+2)===2805);
-        if(calls.length) hits.push("File "+file+" · "+calls.map(at=>"0x"+at.toString(16)).join(", "));
-      });
+      const files = new Map<number, string[]>();
+      for (const { fileId, offset } of globalCallers(p, GIVE_ITEM_ONCE_GLOBAL)) {
+        const calls = files.get(fileId) ?? [];
+        calls.push("0x" + offset.toString(16));
+        files.set(fileId, calls);
+      }
+      const hits = [...files].map(([id, calls]) => "File " + id + " · " + calls.join(", "));
       return prompt("Files",hits.length,"Decoded direct calls · current project scripts\n"+hits.join("\n"));
     }
     case 60:{
