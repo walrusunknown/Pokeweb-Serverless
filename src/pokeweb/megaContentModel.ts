@@ -135,8 +135,6 @@ export function megaSpriteCredits(): Array<{ name: string; front: string; back: 
   return MEGA_CONTENT.forms.map((form) => ({ name: form.name, front: form.sprites.front?.credits ?? "—", back: form.sprites.back?.credits ?? "—" }));
 }
 
-async function loadContentFiles(): Promise<Record<string, Uint8Array>> {
-  const response = await fetch(CONTENT_ZIP_URL);
 async function loadContentFiles(url = CONTENT_ZIP_URL, expectedHash = MEGA_CONTENT.zipSha256): Promise<Record<string, Uint8Array>> {
   const response = await fetch(url);
   if (!response.ok) throw new Error("Could not load the Mega content package.");
@@ -759,12 +757,3 @@ async function stageMegaContentWithDependencies(project: ProjectState, options: 
   return { ...report, moveExpansion, fairyTypeInstalled: fairyBefore === "unpatched" && detectFairyTypePatch(project) === "patched" };
 }
 
-  if (moveState === "unpatched" || moveState === "routing-only") {
-    await addMoveExpansion(project);
-    moveExpansion = "installed";
-  } else if (moveState !== "patched") {
-    moveExpansion = "unavailable";
-  }
-  const report = await install((staged) => stageMegaContent(staged, options));
-  return { ...report, moveExpansion, fairyTypeInstalled: fairyBefore === "unpatched" && detectFairyTypePatch(project) === "patched" };
-}
