@@ -10,6 +10,7 @@ import { findPokemonPersonalFormOwner, pokemonSpeciesLabel, pokemonSpeciesLabelW
 import { decodeRecord, markDirty, type ProjectState, type RawRecord, type ReadableRecord } from "./projectStore";
 import { getTmNames, machineCountsForProject } from "./tmModel";
 import { getTutorMoveCompatibilityGroups } from "./tutorMoveModel";
+import { WILD_HIDDEN_ABILITY_CHANCE, wildHiddenAbilityChance, writeWildHiddenAbilityChance } from "./wildHiddenAbilityModel";
 
 export const BASE_STAT_FIELDS = [
   ["HP", "base_hp"],
@@ -144,6 +145,9 @@ export type PokemonSummaryRecord = Omit<PokemonEditorRecord, "learnset" | "evolu
 
 export type PokemonExportRecord = PokemonSummaryRecord & Pick<PokemonEditorRecord, "learnset" | "evolutions" | "tmCompatibility">;
 
+/** A Pokémon's personal data, level-up moves and evolutions, without the TM list (the slow part of an export record). */
+export type PokemonLearnsetRecord = PokemonSummaryRecord & Pick<PokemonEditorRecord, "learnset" | "evolutions">;
+
 export type PokemonUpdateResult = {
   value: string | number;
   rawValue: number;
@@ -259,13 +263,11 @@ export function getPokemonRecord(project: ProjectState, id: number): PokemonEdit
 }
 
 export function getPokemonExportRecord(project: ProjectState, id: number): PokemonExportRecord {
-  const summary = getPokemonSummaryRecord(project, id);
-  return {
-    ...summary,
-    learnset: getLearnset(project, id),
-    evolutions: getEvolutions(project, id),
-    tmCompatibility: getPokemonTmCompatibility(project, id),
-  };
+  return { ...getPokemonLearnsetRecord(project, id), tmCompatibility: getPokemonTmCompatibility(project, id) };
+}
+
+export function getPokemonLearnsetRecord(project: ProjectState, id: number): PokemonLearnsetRecord {
+  return { ...getPokemonSummaryRecord(project, id), learnset: getLearnset(project, id), evolutions: getEvolutions(project, id) };
 }
 
 export function getPokemonSummaryRecord(project: ProjectState, id: number): PokemonSummaryRecord {
@@ -671,8 +673,18 @@ export function updatePokemonField(
   if (!record.raw || !record.readable) throw new Error(`Unable to update ${storeName} ${speciesId}`);
 
   if (storeName === "personal") {
-    const before = record.readable[field];
-    const result = updatePersonalField(project, record.raw, record.readable, field, inputValue);
+    let before = record.readable[field];
+    let result: PokemonUpdateResult;
+    if (field === WILD_HIDDEN_ABILITY_CHANCE) {
+      const chance = wildHiddenAbilityChance(project, speciesId, record.raw);
+      if (chance === undefined || !isPokemonPersonalRecord(project, speciesId)) throw new Error("Enable wild hidden abilities before editing this Pokémon's chance.");
+      before = chance;
+      const value = parseInteger(inputValue, 0, 100);
+      writeWildHiddenAbilityChance(project, record.raw, value);
+      result = { value, rawValue: value };
+    } else {
+      result = updatePersonalField(project, record.raw, record.readable, field, inputValue);
+    }
     recordFieldChange(project, "personal", pokemonChangelogSubject(project, speciesId), pokemonFieldLabel(field), before, result.value, {
       key: `pokemon:${speciesId}:personal:${field}`,
     });

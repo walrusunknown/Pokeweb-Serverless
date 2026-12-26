@@ -1,13 +1,14 @@
 import { buildGroundItemScriptMap, GROUND_ITEM_SCRIPT_FIRST, GROUND_ITEM_SCRIPT_LAST } from "./docGeneratorModel";
 import { parseHeaders } from "./headerModel";
 import { getMartCount, getMartRecord } from "./martGrottoModel";
-import { evolutionSlotCount, getPokemonCount, getPokemonExportRecord, getPokemonSummaryRecord, isPokemonPersonalRecord, usesWhite2UpgradePokemonData } from "./pokemonModel";
+import { evolutionSlotCount, getPokemonCount, getPokemonLearnsetRecord, getPokemonSummaryRecord, isPokemonPersonalRecord, usesWhite2UpgradePokemonData } from "./pokemonModel";
 import { findPokemonPersonalFormOwner, pokemonSpeciesLabel } from "./pokemonLabels";
 import { isAddedSpecies } from "./speciesExpansionIds";
 import { getTrainerCount } from "./trainerModel";
 import type { ProjectState } from "./projectStore";
 import { decodeRecord } from "./projectStore";
-import { bankText, normalizeName, titleCase, type MsMove } from "./mastersheetDocument";
+import { bankText, normalizeName, titleCase, type MsMove, type MsPartyMon } from "./mastersheetDocument";
+import type { MsAbilityDetail, MsItemSource, MsItemSourceKind, MsMoveDetail, MsMoveStatChange } from "../../packages/mastersheet/src/bundle";
 import { cleanDisplayText } from "./text";
 import { EFFECT_CATEGORIES, PROPERTIES, STATS, TARGETS } from "./constants";
 import effectsText from "../assets/data/effects.txt?raw";
@@ -32,7 +33,8 @@ function descriptionBanks(project: ProjectState): DescriptionBanks {
   return {};
 }
 
-export type MsAbilityDetail = { name: string; description: string };
+// What the viewer's drawer shows of moves, abilities and items is described where it reads it.
+export type { MsAbilityDetail, MsItemSource, MsItemSourceKind, MsMoveDetail, MsMoveStatChange };
 
 /** A personal record as the viewer shows it: the species and form it is (for sprites and icons) and its name. */
 export type MsPokemonRef = { personalId: number; species: number; form: number; name: string };
@@ -43,7 +45,7 @@ export type MsMegaEvolution = { from: MsPokemonRef; to: MsPokemonRef; trigger: s
 export type MsPokemonDetail = MsPokemonRef & {
   types: string[];
   stats: { hp: number; atk: number; def: number; spa: number; spd: number; spe: number };
-  abilities: Array<MsAbilityDetail & { hidden: boolean }>;
+  abilities: Array<MsAbilityDetail & { id: number; hidden: boolean }>;
   height: number;
   weight: number;
   catchRate: number;
@@ -165,10 +167,28 @@ export function mastersheetMegaEvolutions(project: ProjectState, personalId: num
   return { into, from };
 }
 
+/**
+ * The personal record of the Mega form a trainer's Pokémon changes into, picked the way the game does (RouteFor in
+ * runtime/mega-evolution/src/mega.c): the first route its held stone, or a move it knows, sets off.
+ */
+export function mastersheetPartyMega(project: ProjectState, mon: Pick<MsPartyMon, "species" | "form" | "item" | "moves">): number | undefined {
+  const config = project.codeInjection?.megaEvolution;
+  // With autoFoes off only the player Mega Evolves
+  if (!config?.autoFoes) return undefined;
+  const { routes, universalStones } = config;
+  const itemId = mon.item?.id;
+  const route = routes.find((candidate) => {
+    if (candidate.species !== mon.species || candidate.sourceForm !== mon.form) return false;
+    if (candidate.moveTrigger ? mon.moves.some((move) => move.id === candidate.trigger) : candidate.trigger === itemId) return true;
+    return Boolean(universalStones && candidate.megaClass && itemId === universalStones + candidate.megaClass - 1);
+  });
+  return route?.targetForm ? formPersonalId(project, route.species, route.targetForm) : undefined;
+}
+
 export function getMastersheetPokemonDetail(project: ProjectState, personalId: number): MsPokemonDetail | undefined {
   let record;
   try {
-    record = getPokemonExportRecord(project, personalId);
+    record = getPokemonLearnsetRecord(project, personalId);
   } catch {
     return undefined;
   }
@@ -177,7 +197,7 @@ export function getMastersheetPokemonDetail(project: ProjectState, personalId: n
   const abilities = abilityIds
     .map((id, index) => ({ id, hidden: index === 2 }))
     .filter((entry, index) => entry.id > 0 && abilityIds.indexOf(entry.id) === index)
-    .map((entry) => ({ hidden: entry.hidden, ...abilityById(project, entry.id) }));
+    .map((entry) => ({ id: entry.id, hidden: entry.hidden, ...getMastersheetAbilityById(project, entry.id) }));
   const eggGroups = [String(personal.egg_group_1 ?? ""), String(personal.egg_group_2 ?? "")].filter((group, index, all) => group && all.indexOf(group) === index);
   const ref = mastersheetPokemonRef(project, personalId);
   const mega = mastersheetMegaEvolutions(project, personalId);
@@ -229,32 +249,6 @@ export function getMastersheetMove(project: ProjectState, id: number): MsMove | 
     priority: Number(record.raw?.priority ?? 0) << 24 >> 24,
   };
 }
-
-/** A stat change the move makes, with its chance (100 when it always happens). */
-export type MsMoveStatChange = { stat: string; stages: number; chance: number };
-
-export type MsMoveDetail = MsMove & {
-  description: string;
-  /** The battle effect the move runs (its AI sequence label), and the kind of effect it has. */
-  effect: string;
-  effectCategory: string;
-  target: string;
-  /** The added effect (Chance to burn, Binding effect…), and its chance; 0 when the move has none. */
-  secondary: string;
-  effectChance: number;
-  statusTurns?: { min: number; max: number };
-  statChanges: MsMoveStatChange[];
-  flinch: number;
-  critStage: number;
-  /** Percent of the damage dealt that the user takes as recoil, or that it drains back as HP. */
-  recoil: number;
-  drain: number;
-  /** Percent of the user's max HP the move restores. */
-  healing: number;
-  hits?: { min: number; max: number };
-  /** The move's flags, in the game's bit order, as short labels. */
-  flags: string[];
-};
 
 /** Labels for the move flags (constants.ts PROPERTIES, bit order). */
 const MOVE_FLAG_LABELS: Record<string, string> = {
@@ -320,10 +314,10 @@ export function getMastersheetAbilityDetail(project: ProjectState, name: string)
   const names = project.texts.banks.abilities ?? [];
   const key = normalizeName(name);
   const id = names.findIndex((candidate) => normalizeName(String(candidate ?? "")) === key);
-  return id > 0 ? abilityById(project, id) : undefined;
+  return id > 0 ? getMastersheetAbilityById(project, id) : undefined;
 }
 
-function abilityById(project: ProjectState, id: number): MsAbilityDetail {
+export function getMastersheetAbilityById(project: ProjectState, id: number): MsAbilityDetail {
   const banks = descriptionBanks(project);
   return { name: titleCase(String(project.texts.banks.abilities?.[id] ?? `Ability ${id}`)), description: banks.abilities === undefined ? "" : bankText(project, banks.abilities, id) };
 }
@@ -343,26 +337,6 @@ function evolutionText(method: string | number, param: string | number): string 
   if (param !== "" && param !== 0 && String(param) !== "None") return `${text}: ${param}`;
   return text;
 }
-
-export type MsItemSourceKind = "ground" | "wild" | "reward" | "mart";
-
-/** Where an item can be found, by method. `zoneName` / `personalId` / `trainerId` let the viewer link to the sheet. */
-export type MsItemSource = {
-  kind: MsItemSourceKind;
-  place: string;
-  zoneName?: string;
-  personalId?: number;
-  trainerId?: number;
-  /** How many of this source there are, e.g. two item balls on one route. */
-  count: number;
-};
-
-export const ITEM_SOURCE_LABELS: Record<MsItemSourceKind, string> = {
-  ground: "On the ground",
-  wild: "Held by wild Pokémon",
-  reward: "Trainer rewards",
-  mart: "Poké Marts",
-};
 
 /**
  * Every source of every item, read once from the ROM: the same sources as the doc generators' item locations

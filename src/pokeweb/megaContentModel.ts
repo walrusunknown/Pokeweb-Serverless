@@ -1,3 +1,5 @@
+import bw2Animation from "../assets/data/megaAnimationBW2.json";
+import { requireAnimationAccess } from "./aiFeatureAccess";
 import contentJson from "../assets/data/megaContent.json";
 import { unzipSync } from "fflate";
 import { recordGenericChange } from "./actionChangelog";
@@ -63,6 +65,7 @@ type MegaContent = {
   zipSha256: string;
 };
 
+const BW2_ANIMATION_URL = new URL("../assets/mega/megaAnimationBW2.zip", import.meta.url);
 const CONTENT_ZIP_URL = new URL("../assets/mega/megaContent.zip", import.meta.url);
 export const MEGA_CONTENT = contentJson as unknown as MegaContent;
 export const MEGA_CONTENT_VERSION = 1;
@@ -134,11 +137,13 @@ export function megaSpriteCredits(): Array<{ name: string; front: string; back: 
 
 async function loadContentFiles(): Promise<Record<string, Uint8Array>> {
   const response = await fetch(CONTENT_ZIP_URL);
+async function loadContentFiles(url = CONTENT_ZIP_URL, expectedHash = MEGA_CONTENT.zipSha256): Promise<Record<string, Uint8Array>> {
+  const response = await fetch(url);
   if (!response.ok) throw new Error("Could not load the Mega content package.");
   const bytes = new Uint8Array(await response.arrayBuffer());
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>));
   const hex = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  if (hex !== MEGA_CONTENT.zipSha256) throw new Error("The bundled Mega content package is invalid; reload Pokeweb.");
+  if (hex !== expectedHash) throw new Error("The bundled Mega content package is invalid; reload Pokeweb.");
   return unzipSync(bytes);
 }
 
@@ -248,27 +253,40 @@ const MEGA_RING = {
 const BW2_ITEM_POCKET_TABLE: Partial<Record<string, number>> = { B2: 0x0208f4d0, W2: 0x0208f4fc };
 const KEY_ITEMS_POCKET = 4;
 
+/** Some translations replace the unused name with one full-width question mark.
+ * Only accept that spelling on the unchanged retail slot with no description. */
+export function isMegaRingSlotAvailable(name: string, record?: Uint8Array, description?: string, pocket = 0): boolean {
+  if (!name || name === PLACEHOLDER || name === MEGA_RING.name) return true;
+  return (name === "\\xFF1F" || name === "？") && description === "" && pocket === 0 && record?.length === 36 &&
+    record.every((byte, i) => byte === (i === 13 ? 2 : i === 15 ? 4 : 0));
+}
+
 function installMegaRing(project: ProjectState, romBytes: Uint8Array, files: Record<string, Uint8Array>): void {
   const textBanks = itemFamily(project).textBanks;
   const names = getTextBank(project, "message_texts", textBanks.names);
+  const descriptions = getTextBank(project, "message_texts", textBanks.descriptions);
   const current = names[MEGA_RING_ITEM]?.[1]?.trim() ?? "";
-  if (current && current !== PLACEHOLDER && current !== MEGA_RING.name) {
+  const items = project.narcs.items!;
+  const pocketTable = BW2_ITEM_POCKET_TABLE[project.session.baseVersion];
+  const pocketIndex = pocketTable === undefined ? undefined :
+    pocketTable - new NintendoDSRom(romBytes, { fileData: "view" }).arm9RamAddress + MEGA_RING_ITEM;
+  if (pocketIndex !== undefined && project.arm9[pocketIndex] === undefined) throw new Error("Reload the ROM before installing the Mega Ring.");
+  const original = items.dirty.has(MEGA_RING_ITEM) ? undefined : items.rawFiles[MEGA_RING_ITEM];
+  if (!isMegaRingSlotAvailable(current, original, descriptions[MEGA_RING_ITEM]?.[1], pocketIndex === undefined ? 0 : project.arm9[pocketIndex])) {
     throw new Error(`Item ${MEGA_RING_ITEM} is already "${current}"; the Mega Ring needs that ID.`);
   }
   const record = stoneRecord(project);
   record[8] = 0x3f; record[9] = 0x02; // natural gift type none (31), important, field pocket Key Items (4)
   record[13] = 0; record[15] = 23; // item class 0, sort index 23
-  project.narcs.items!.rawFiles[MEGA_RING_ITEM] = record;
-  project.narcs.items!.records.delete(MEGA_RING_ITEM);
+  items.rawFiles[MEGA_RING_ITEM] = record;
+  items.records.delete(MEGA_RING_ITEM);
   markDirty(project, "items", MEGA_RING_ITEM);
-  const pocketTable = BW2_ITEM_POCKET_TABLE[project.session.baseVersion];
-  if (pocketTable !== undefined) {
-    if (!project.arm9.length) throw new Error("Reload the ROM before installing the Mega Ring.");
-    project.arm9[pocketTable - new NintendoDSRom(romBytes, { fileData: "view" }).arm9RamAddress + MEGA_RING_ITEM] = KEY_ITEMS_POCKET;
+  if (pocketIndex !== undefined) {
+    project.arm9[pocketIndex] = KEY_ITEMS_POCKET;
     project.arm9Dirty = true;
   }
   names[MEGA_RING_ITEM][1] = MEGA_RING.name;
-  getTextBank(project, "message_texts", textBanks.descriptions)[MEGA_RING_ITEM][1] = MEGA_RING.description;
+  descriptions[MEGA_RING_ITEM][1] = MEGA_RING.description;
   getTextBank(project, "message_texts", textBanks.plurals)[MEGA_RING_ITEM][1] = MEGA_RING.plural;
   getTextBank(project, "message_texts", textBanks.articles)[MEGA_RING_ITEM][1] = expandedItemArticle(MEGA_RING.name);
   for (const bank of Object.values(textBanks)) commitTextBank(project, "message_texts", bank);
@@ -338,6 +356,39 @@ export const GMAX_MEGAS: ReadonlyArray<{ key: string; species: number; stone: st
   { key: "GMAX_MEGA_SNORLAX_1", species: 143, stone: "Snorlaxite" },
   { key: "GMAX_MEGA_GARBODOR_1", species: 569, stone: "Garbodorite" },
 ];
+
+/** Raw ROMs carry routes and item names but no editor package metadata.
+ * Require the complete set of standard stone routes before offering package updates. */
+export function hydrateMegaContentFromRoutes(project: ProjectState): void {
+  const config = project.codeInjection?.megaEvolution;
+  const { items, moves } = project.texts.banks;
+  if (!config || config.content || config.ringItem !== MEGA_RING_ITEM || !config.universalStones ||
+      items?.[MEGA_RING_ITEM] !== MEGA_RING.name || config.routes.length < MEGA_CONTENT.stones.length) return;
+  const first = config.universalStones;
+  if (UNIVERSAL_STONES.some((stone, i) => items[first + i] !== stone.name) ||
+      MEGA_CONTENT.stones.some(stone => items[stone.id] !== stone.name)) return;
+
+  const routes = config.routes.filter(route => route.sourceForm === 0 && route.targetForm > 0);
+  const forms: NonNullable<MegaEvolutionConfig["content"]>["forms"] = [];
+  const stones = [...MEGA_CONTENT.stones.map(stone => stone.id), ...UNIVERSAL_STONES.map((_, i) => first + i)];
+  for (const { key, name, species, stone, move } of MEGA_CONTENT.forms) {
+    const route = routes.find(r => r.species === species && (move
+      ? r.moveTrigger && normalize(moves?.[r.trigger] ?? "") === normalize(move.name)
+      : !r.moveTrigger && r.trigger === stone));
+    if (!route) {
+      if (move) continue; // Dragon Ascent requires Move Expansion.
+      return;
+    }
+    forms.push({ key, name, species, form: route.targetForm });
+  }
+  for (const { key, species, baseName, stone, iconOf } of GMAX_MEGAS) {
+    const route = routes.find(r => r.species === species && !r.moveTrigger && items[r.trigger] === stone);
+    if (!route) continue;
+    forms.push({ key, name: `Mega ${baseName}${iconOf ? " G" : ""}`, species, form: route.targetForm });
+    stones.push(route.trigger);
+  }
+  config.content = { version: MEGA_CONTENT_VERSION, forms, stones };
+}
 
 /** Free item slots for the added stones: the rest of the package's range (740-780), then the custom stones' range. */
 const EXTRA_STONE_RANGES: Array<[number, number]> = [[740, 780], [CUSTOM_MEGA_STONE_IDS.first, CUSTOM_MEGA_STONE_IDS.last]];
@@ -429,11 +480,10 @@ export async function stageMegaExtras(project: ProjectState, options: MegaConten
   return result;
 }
 
-/** Hibiki's animation, with its particles appended to the SPA archive, as a member past the move expansion's 1,000. */
 const BATTLE_EFFECT_FIRST = 0x231; // effect IDs from here read the battle-effect archive (ID - 0x231): a/0/6/6, a/0/6/7 in Black / White
 
 /**
- * Hibiki's transformation animation and its particles. With Move Expansion on Black 2 / White 2 it goes past member
+ * The selected script and its particles. With Move Expansion on Black 2 / White 2 it goes past member
  * 1,000 of the move animations (played as its ID + 115, the expansion's routing); otherwise at the end of the
  * battle-effect archive, which the retail engine plays for any effect ID from 0x231 (ID - 0x231). Black / White's
  * Move Expansion routes expanded moves through the move command (the runtime's direct call never passes it) and
@@ -446,8 +496,11 @@ function installAnimation(project: ProjectState, files: Record<string, Uint8Arra
     .map(([id, name]) => ({ sourceParticleId: Number(id), bytes: file(files, name) })));
   for (const id of allocation.addedIds) markDirty(project, "move_spas", id);
   const script = remap(file(files, MEGA_CONTENT.animation.script), allocation.particleIdMap);
+  const sameScript = (existing: Uint8Array) => existing.length === script.length && existing.every((byte, index) => byte === script[index]);
   if (viaMoveExpansion) {
     const animations = project.narcs.move_animations!;
+    const previous = animations.rawFiles.findIndex((bytes, id) => id >= 1000 && sameScript(bytes));
+    if (previous >= 0) return previous + MOVE_ANIMATION_ARCHIVE_OFFSET;
     const member = Math.max(1000, animations.rawFiles.length);
     while (animations.rawFiles.length < member) animations.rawFiles.push(animations.rawFiles[0].slice());
     animations.rawFiles[member] = script;
@@ -457,7 +510,7 @@ function installAnimation(project: ProjectState, files: Record<string, Uint8Arra
     return member + MOVE_ANIMATION_ARCHIVE_OFFSET;
   }
   const effects = project.narcs.battle_animations!;
-  let member = effects.rawFiles.findIndex((existing) => existing.length === script.length && existing.every((byte, index) => byte === script[index]));
+  let member = effects.rawFiles.findIndex(sameScript);
   if (member < 0) {
     member = effects.rawFiles.length;
     effects.rawFiles.push(script);
@@ -468,24 +521,74 @@ function installAnimation(project: ProjectState, files: Record<string, Uint8Arra
   return BATTLE_EFFECT_FIRST + member;
 }
 
-async function stageAnimation(project: ProjectState, rom: NintendoDSRom, files: Record<string, Uint8Array>): Promise<number> {
-  const viaMoveExpansion = project.session.baseRom !== "BW" && detectMoveExpansionPatch(project) === "patched";
+async function stageAnimation(project: ProjectState, rom: NintendoDSRom, legacyFiles?: Record<string, Uint8Array>) {
+  const target = project.session.baseRom === "BW" ? "BW" : "BW2";
+  const files = target === "BW2" ? await loadContentFiles(BW2_ANIMATION_URL, bw2Animation.zipSha256)
+    : legacyFiles ?? await loadContentFiles();
+  const viaMoveExpansion = target === "BW2" && detectMoveExpansionPatch(project) === "patched";
   loadCodeInjectionNarcs(project, rom, ["move_spas", viaMoveExpansion ? "move_animations" : "battle_animations"]);
   const { remapMoveAnimationAssets } = await import("./moveAnimationModel");
-  const target = project.session.baseRom === "BW" ? "BW" : "BW2";
-  return installAnimation(project, files, (bytes, map) => remapMoveAnimationAssets(bytes, map, new Map(), target).bytes, viaMoveExpansion);
+  const animationMove = installAnimation(project, files, (bytes, map) => remapMoveAnimationAssets(bytes, map, new Map(), target).bytes, viaMoveExpansion);
+  return target === "BW2"
+    ? { animationMove, revealFrame: bw2Animation.revealFrame, bw2Animation: { effectId: animationMove, revision: bw2Animation.revision } }
+    : { animationMove, revealFrame: MEGA_CONTENT.animation.revealFrame };
 }
 
-/** Adds the transformation animation to a project whose Mega Pokémon were installed without it. */
-export async function stageMegaAnimation(project: ProjectState): Promise<number> {
+function installedAnimation(project: ProjectState) {
+  requireAnimationAccess();
   const config = project.codeInjection?.megaEvolution;
   if (!config || !isMegaEvolutionInstalled(project)) throw new Error("Install Mega Evolution first.");
-  if (!project.originalRomBytes) throw new Error("Reload the ROM before adding the Mega Evolution animation.");
-  const animationMove = await stageAnimation(project, new NintendoDSRom(project.originalRomBytes, { fileData: "view" }), await loadContentFiles());
-  project.codeInjection!.megaEvolution = { ...config, animationMove, revealFrame: MEGA_CONTENT.animation.revealFrame };
+  if (!project.originalRomBytes) throw new Error("Reload the ROM before changing the Mega Evolution animation.");
+  return { config, rom: new NintendoDSRom(project.originalRomBytes, { fileData: "view" }) };
+}
+
+function selectAnimation(project: ProjectState, next: MegaEvolutionConfig, description: string) {
+  project.codeInjection!.megaEvolution = next;
   materializeMegaEvolutionTable(project);
-  recordGenericChange(project, "code_injection", "Mega Evolution: Hibiki's transformation animation.", "Mega Evolution", { key: "code-injection:mega-animation" });
-  return animationMove;
+  recordGenericChange(project, "code_injection", description, "Mega Evolution", { key: "code-injection:mega-animation" });
+  return next.animationMove;
+}
+
+export function hasCurrentMegaAnimation(config: MegaEvolutionConfig) {
+  return config.animationMove === config.bw2Animation?.effectId && config.bw2Animation.revision === bw2Animation.revision;
+}
+
+async function ensureAnimationRuntime(project: ProjectState) {
+  if (project.session.baseRom === "BW2" && getMegaEvolutionStatus(project).updateAvailable) await stageMegaEvolution(project);
+  return project.codeInjection!.megaEvolution!;
+}
+
+/** Ordinary patch updates may fill an empty slot, but must never replace an existing effect. */
+export async function stageMegaAnimation(project: ProjectState): Promise<number> {
+  const { config, rom } = installedAnimation(project);
+  if (config.animationMove) return config.animationMove;
+  const runtime = await ensureAnimationRuntime(project);
+  return selectAnimation(project, { ...runtime, ...await stageAnimation(project, rom) }, "Installed Mega Evolution animation.");
+}
+
+/** Run through installCodeInjectionPatch so allocation, remapping and both runtime fields commit together. */
+export async function stageMegaAnimationUpgrade(project: ProjectState): Promise<number> {
+  const { config, rom } = installedAnimation(project);
+  if (project.session.baseRom !== "BW2" || !config.animationMove) throw new Error("Select an existing BW2 Mega animation first.");
+  const runtime = await ensureAnimationRuntime(project);
+  if (hasCurrentMegaAnimation(runtime)) return runtime.animationMove;
+  const { animationMove, revealFrame } = await stageAnimation(project, rom);
+  const previous = config.animationMove === animationMove && config.revealFrame === revealFrame
+    ? undefined : { animationMove: config.animationMove, revealFrame: config.revealFrame };
+  return selectAnimation(project, { ...runtime, animationMove, revealFrame, bw2Animation: { effectId: animationMove, revision: bw2Animation.revision, previous } },
+    "Selected the BW2 Mega Evolution animation.");
+}
+
+export async function stageRestoreMegaAnimation(project: ProjectState): Promise<number> {
+  const { config, rom } = installedAnimation(project);
+  const previous = config.bw2Animation?.previous;
+  if (project.session.baseRom !== "BW2" || !previous || config.animationMove !== config.bw2Animation?.effectId)
+    throw new Error("No previous Mega animation is available.");
+  const { megaAnimationScriptSlot, getMegaAnimationTargetInfo } = await import("./moveAnimationModel");
+  loadCodeInjectionNarcs(project, rom, ["move_animations"]);
+  loadCodeInjectionNarcs(project, rom, [megaAnimationScriptSlot(project, previous.animationMove).storeName]);
+  if (!getMegaAnimationTargetInfo(project, previous.animationMove)) throw new Error("The previous animation is missing.");
+  return selectAnimation(project, { ...config, ...previous, bw2Animation: undefined }, "Restored the previous Mega Evolution animation.");
 }
 
 /** Adds the Mega Ring to a project whose Mega Pokémon predate it, and makes Mega Evolution need it. */
@@ -507,6 +610,7 @@ export async function stageMegaRing(project: ProjectState): Promise<void> {
  * (installMegaContent does both).
  */
 export async function stageMegaContent(project: ProjectState, options: MegaContentOptions = {}): Promise<MegaContentReport> {
+  requireAnimationAccess();
   const status = getMegaContentStatus(project);
   if (!status.ready) throw new Error(status.message);
   if (!project.originalRomBytes) throw new Error("Reload the ROM before installing the Mega content.");
@@ -600,15 +704,14 @@ export async function stageMegaContent(project: ProjectState, options: MegaConte
   installMegaRing(project, project.originalRomBytes, files);
 
   stageMegaBattleMessages(project, true);
-  const animationMove = await stageAnimation(project, rom, files);
-  report.animation = true;
-
   const config = project.codeInjection!.megaEvolution!;
+  // A runtime-only installation may already point at a custom transformation.
+  const animation = config.animationMove ? undefined : await stageAnimation(project, rom, files);
+  report.animation = Boolean(config.animationMove || animation);
   project.codeInjection!.megaEvolution = {
     ...config,
     routes: [...config.routes, ...routes],
-    animationMove,
-    revealFrame: MEGA_CONTENT.animation.revealFrame,
+    ...animation,
     autoFoes: true,
     ringItem: MEGA_RING_ITEM,
     content: { version: MEGA_CONTENT_VERSION, forms: formsInstalled, stones: stones.map((stone) => stone.id) },
@@ -620,21 +723,25 @@ export async function stageMegaContent(project: ProjectState, options: MegaConte
   report.forms.push(...extras.gmax);
   materializeMegaEvolutionTable(project);
   recordGenericChange(project, "code_injection",
-    `Mega content: ${formsInstalled.length} Mega forms, ${stones.length} Mega Stones, the Mega Ring (item ${MEGA_RING_ITEM}, needed to Mega Evolve)${animationMove ? ", Hibiki's transformation animation" : ""}. ` +
-    `Mega Evolution by Dararo; battle UI and animation by Hibiki; sprites by ${[...new Set(formsInstalled.flatMap((form) => [form.credits.front, form.credits.back]))]
-      .filter((credit) => credit !== "—").join("; ")}.`,
+    `Mega content: ${formsInstalled.length} Mega forms, ${stones.length} Mega Stones, the Mega Ring (item ${MEGA_RING_ITEM}, needed to Mega Evolve), transformation animation. ` +
+    "Mega Evolution by Dararo. Battle UI and original animation by Hibiki.",
     "Mega Evolution", { key: "code-injection:mega-content" });
   return report;
 }
 
-/** The PWAN runtime (the sprites are streamed PWAN), then the package through the given staged installer. */
+/** Publish the dependencies and the package together, including when an item conflict is found late. */
 export async function installMegaContent(
   project: ProjectState,
   install: (stage: (staged: ProjectState) => Promise<MegaContentReport>) => Promise<MegaContentReport>,
   options: MegaContentOptions = {},
 ): Promise<MegaContentReport> {
+  requireAnimationAccess();
   const status = getMegaContentStatus(project);
   if (!status.ready) throw new Error(status.message);
+  return install(staged => stageMegaContentWithDependencies(staged, options));
+}
+
+async function stageMegaContentWithDependencies(project: ProjectState, options: MegaContentOptions): Promise<MegaContentReport> {
   if (!hasPwanRuntimeDll(project)) await installPwanRuntime(project);
   // Fairy Type Support first, so the Fairy Megas get their type (and Move Expansion its Fairy moves); then Move
   // Expansion, so the content adds Mega Rayquaza (Dragon Ascent) and, on Black 2 / White 2, routes the animation.
@@ -648,7 +755,7 @@ export async function installMegaContent(
   } else if (moveState !== "patched") {
     moveExpansion = "unavailable";
   }
-  const report = await install((staged) => stageMegaContent(staged, options));
+  const report = await stageMegaContent(project, options);
   return { ...report, moveExpansion, fairyTypeInstalled: fairyBefore === "unpatched" && detectFairyTypePatch(project) === "patched" };
 }
 
