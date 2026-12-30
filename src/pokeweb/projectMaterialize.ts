@@ -332,7 +332,7 @@ function materializeOverworlds(store: NarcStore): void {
     const originalPayloadLength = overworldPayloadLength(record.raw);
     const footerStart = Math.min(original.length, Math.max(0, originalPayloadLength));
     const footer =
-      footerLength > 0
+      record.raw.footer_length !== undefined
         ? original.subarray(Math.max(0, original.length - footerLength))
         : original.subarray(footerStart, original.length);
     const out = new Uint8Array(originalPayloadLength + footer.length);
@@ -360,8 +360,9 @@ function materializeOverworlds(store: NarcStore): void {
   }
 }
 
-function materializeMaps(store: NarcStore): void {
+export function materializeMaps(store: NarcStore, onlyId?: number): void {
   for (const id of store.dirty) {
+    if (onlyId !== undefined && id !== onlyId) continue;
     const record = store.records.get(id);
     if (!record?.raw || id === NULL_MAP_ID) continue;
     const original = store.rawFiles[id] ?? record.bytes ?? new Uint8Array();
